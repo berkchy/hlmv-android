@@ -1,0 +1,105 @@
+name: Release APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Detect signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "HAS_SIGNING=true" >> "$GITHUB_ENV"
+          else
+            echo "HAS_SIGNING=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Decode release keystore
+        if: env.HAS_SIGNING == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/signing"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/signing/release.keystore"
+
+      - name: Build release APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ "$HAS_SIGNING" = "true" ]; then
+            export SIGNING_KEYSTORE_PATH="$RUNNER_TEMP/signing/release.keystore"
+          fi
+          ./gradlew assembleRelease --no-daemon --stacktrace
+
+      - name: Sign fallback APK
+        if: env.HAS_SIGNING != 'true'
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK" ]; then echo "No release APK produced"; exit 1; fi
+          FALLBACK="$RUNNER_TEMP/fallback.keystore"
+          keytool -genkeypair -v -keystore "$FALLBACK" -alias hlmv-fallback \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass hlmvfallback -keypass hlmvfallback \
+            -dname "CN=HLMV CI Fallback, OU=CI, O=HLMV, C=TR"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -f 4 "$APK" "$RUNNER_TEMP/aligned.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$FALLBACK" --ks-pass pass:hlmvfallback \
+            --key-pass pass:hlmvfallback --ks-key-alias hlmv-fallback \
+            --out app/build/outputs/apk/release/hlmv-release-fallback-signed.apk \
+            "$RUNNER_TEMP/aligned.apk"
+          echo "Signed with an ephemeral CI fallback key (not for production updates)."
+
+      - name: Verify and collect APK
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          mkdir -p dist
+          if [ "$HAS_SIGNING" = "true" ]; then
+            APK=$(find app/build/outputs/apk/release -name "app-release.apk" | head -n 1)
+          else
+            APK=app/build/outputs/apk/release/hlmv-release-fallback-signed.apk
+          fi
+          if [ -z "$APK" ] || [ ! -f "$APK" ]; then echo "Signed APK missing"; exit 1; fi
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          cp "$APK" dist/hlmv-release.apk
+          sha256sum dist/hlmv-release.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hlmv-release-apk
+          path: dist/hlmv-release.apk
+
+      - name: Attach APK to GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/hlmv-release.apk
