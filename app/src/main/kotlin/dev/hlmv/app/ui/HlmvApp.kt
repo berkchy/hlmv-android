@@ -333,6 +333,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val doc = state.document
+            val contentMaxWidth = maxWidth
             Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
             Viewport(
@@ -389,9 +390,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                 }
             }
             if (doc != null) {
-                val maxPanel = (maxWidth * 0.92f).coerceAtLeast(1.dp)
+                val maxPanel = (contentMaxWidth * 0.92f).coerceAtLeast(1.dp)
                 val minPanel = 200.dp.coerceAtMost(maxPanel)
-                val panelTargetWidth = (maxWidth * panelWidthFraction).coerceIn(minPanel, maxPanel)
+                val panelTargetWidth = (contentMaxWidth * panelWidthFraction).coerceIn(minPanel, maxPanel)
                 RightInspectorPanel(
                     vm = vm,
                     tab = tab,
@@ -400,9 +401,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                     onExpandedChange = { panelExpanded = it },
                     panelWidth = panelTargetWidth,
                     onWidthChange = { width ->
-                        panelWidthFraction = (width / maxWidth).coerceIn(0.2f, 0.92f)
+                        panelWidthFraction = (width / contentMaxWidth).coerceIn(0.2f, 0.92f)
                     },
-                    maxWidth = maxWidth,
+                    maxWidth = contentMaxWidth,
                     onSave = saveMain,
                     onSaveTextures = {
                         saveTextureLauncher.launch(vm.state.textureDocument?.displayName ?: "T.mdl")
