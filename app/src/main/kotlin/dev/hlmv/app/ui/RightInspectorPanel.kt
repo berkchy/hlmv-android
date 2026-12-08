@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.hlmv.app.MdlViewModel
-import kotlinx.coroutines.launch
 
 private data class InspectorTabSpec(val title: String, val icon: ImageVector)
 
@@ -86,14 +85,14 @@ fun RightInspectorPanel(
     val currentOnWidthChange by rememberUpdatedState(onWidthChange)
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
 
+    val tapHandle = Modifier.pointerInput(Unit) {
+        detectTapGestures(
+            onTap = {
+                currentOnExpandedChange(!currentExpanded)
+            }
+        )
+    }
     val dragHandle = Modifier.pointerInput(Unit) {
-        launch {
-            detectTapGestures(
-                onTap = {
-                    currentOnExpandedChange(!currentExpanded)
-                }
-            )
-        }
         detectHorizontalDragGestures { change, dragAmount ->
             change.consume()
             if (!currentExpanded) currentOnExpandedChange(true)
@@ -154,11 +153,12 @@ fun RightInspectorPanel(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .offset(x = (-12).dp)
+                    .then(tapHandle)
                     .then(dragHandle)
             )
         } else {
             Box(
-                modifier = Modifier.fillMaxSize().then(dragHandle),
+                modifier = Modifier.fillMaxSize().then(tapHandle).then(dragHandle),
                 contentAlignment = Alignment.Center
             ) {
                 EdgeHandleVisual()
