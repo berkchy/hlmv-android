@@ -31,6 +31,9 @@ class ModelRenderer : GLSurfaceView.Renderer {
     @Volatile
     var surfaceSize: (() -> Pair<Int, Int>?)? = null
 
+    @Volatile
+    var modelViewportWidthPx: (() -> Int)? = null
+
     private var meshProgram = 0
     private var lineProgram = 0
     private var gridProgram = 0
@@ -66,6 +69,7 @@ class ModelRenderer : GLSurfaceView.Renderer {
 
     private var width = 1
     private var height = 1
+    private var modelWidth = 1
     private var aspect = 1f
 
     private var batches = ArrayList<BatchGpu>()
@@ -149,7 +153,8 @@ class ModelRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         width = max(1, w)
         height = max(1, h)
-        aspect = width.toFloat() / height.toFloat()
+        modelWidth = modelViewportWidthPx?.invoke()?.coerceIn(1, width) ?: width
+        aspect = modelWidth.toFloat() / height.toFloat()
         camera.onAspectChanged(aspect)
         GLES30.glViewport(0, 0, width, height)
     }
@@ -159,8 +164,6 @@ class ModelRenderer : GLSurfaceView.Renderer {
             if (w != width || h != height) {
                 width = w
                 height = h
-                aspect = width.toFloat() / height.toFloat()
-                camera.onAspectChanged(aspect)
             }
         }
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)
@@ -171,6 +174,11 @@ class ModelRenderer : GLSurfaceView.Renderer {
         uploadTexturesIfNeeded(s)
         uploadBones(s)
         uploadOverlaysIfNeeded(s)
+
+        modelWidth = modelViewportWidthPx?.invoke()?.coerceIn(1, width) ?: width
+        aspect = modelWidth.toFloat() / height.toFloat()
+        camera.onAspectChanged(aspect)
+        GLES30.glViewport(0, 0, modelWidth, height)
 
         val mvp = currentMvp()
         if (s.showGrid) drawGrid(mvp)

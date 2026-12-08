@@ -59,7 +59,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -98,7 +97,6 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var panelOpenFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
     var panelVisibleFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
-    var panelDragging by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableIntStateOf(-1) }
     var cameraResetTick by remember { mutableIntStateOf(0) }
     val requestCameraReset: () -> Unit = { cameraResetTick++ }
@@ -282,19 +280,8 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
             val visiblePanelWidth = (contentMaxWidth * panelVisibleFraction)
                 .coerceIn(panelHandleWidth, openPanelWidth)
             val panelIsExpanded = visiblePanelWidth > panelHandleWidth + 0.5.dp
-            val settledVisibleWidth = remember { mutableFloatStateOf(visiblePanelWidth.value) }
-            SideEffect {
-                if (!panelDragging) {
-                    settledVisibleWidth.floatValue = visiblePanelWidth.value
-                }
-            }
-            val viewportPanelWidth = if (panelDragging) {
-                settledVisibleWidth.floatValue.dp
-            } else {
-                visiblePanelWidth
-            }
             val viewportWidth = if (doc != null) {
-                (contentMaxWidth - viewportPanelWidth).coerceAtLeast(1.dp)
+                (contentMaxWidth - visiblePanelWidth).coerceAtLeast(1.dp)
             } else {
                 contentMaxWidth
             }
@@ -302,10 +289,8 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
             Viewport(
                 vm = vm,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .width(viewportWidth)
-                    .fillMaxHeight(),
+                modifier = Modifier.fillMaxSize(),
+                modelViewportWidth = viewportWidth,
                 cameraResetRequest = cameraResetTick
             )
             Column(Modifier.align(Alignment.TopStart).width(viewportWidth)) {
@@ -378,8 +363,6 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                                 .coerceIn(0.38f, 0.62f)
                         }
                     },
-                    onDragStart = { panelDragging = true },
-                    onDragEnd = { panelDragging = false },
                     maxWidth = contentMaxWidth,
                     onSave = saveMain,
                     onSaveTextures = {

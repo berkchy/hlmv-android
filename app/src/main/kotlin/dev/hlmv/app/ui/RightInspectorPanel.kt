@@ -68,8 +68,6 @@ fun RightInspectorPanel(
     panelWidth: Dp,
     visibleWidth: Dp,
     onVisibleWidthChange: (Dp) -> Unit,
-    onDragStart: () -> Unit = {},
-    onDragEnd: () -> Unit = {},
     maxWidth: Dp,
     onSave: () -> Unit,
     onSaveTextures: () -> Unit,
@@ -88,8 +86,6 @@ fun RightInspectorPanel(
     val currentExpanded by rememberUpdatedState(expanded)
     val currentOnVisibleWidthChange by rememberUpdatedState(onVisibleWidthChange)
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
-    val currentOnDragStart by rememberUpdatedState(onDragStart)
-    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
 
     val tapHandle = Modifier.pointerInput(Unit) {
         detectTapGestures(
@@ -99,33 +95,27 @@ fun RightInspectorPanel(
         )
     }
     val dragHandle = Modifier.pointerInput(Unit) {
-        detectHorizontalDragGestures(
-            onDragStart = { currentOnDragStart() },
-            onHorizontalDrag = { change, dragAmount ->
-                change.consume()
-                val delta = (-dragAmount).toDp()
-                val maxPanelWidth = currentMaxWidth * 0.62f
-                currentOnVisibleWidthChange(
-                    (currentVisibleWidth + delta).coerceIn(24.dp, maxPanelWidth)
-                )
-            },
-            onDragEnd = { currentOnDragEnd() },
-            onDragCancel = { currentOnDragEnd() }
-        )
+        detectHorizontalDragGestures { change, dragAmount ->
+            change.consume()
+            val delta = (-dragAmount).toDp()
+            val maxPanelWidth = currentMaxWidth * 0.62f
+            currentOnVisibleWidthChange(
+                (currentVisibleWidth + delta).coerceIn(24.dp, maxPanelWidth)
+            )
+        }
     }
 
+    // The panel is always composed at its full open width and slid sideways
+    // with a graphics layer. It must never switch branches (or leave the
+    // composition) while dragging: removing the handle element mid-drag
+    // cancelled the ongoing gesture, so reopening from the edge broke.
     Box(
         modifier = modifier
-            .width(if (expanded) panelWidth else 24.dp)
+            .width(panelWidth)
             .graphicsLayer {
-                translationX = if (expanded) {
-                    (panelWidth - visibleWidth).toPx()
-                } else {
-                    0f
-                }
+                translationX = (panelWidth - visibleWidth).toPx().coerceAtLeast(0f)
             }
     ) {
-        if (expanded) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
@@ -175,14 +165,6 @@ fun RightInspectorPanel(
                     .then(tapHandle)
                     .then(dragHandle)
             )
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize().then(tapHandle).then(dragHandle),
-                contentAlignment = Alignment.Center
-            ) {
-                EdgeHandleVisual()
-            }
-        }
     }
 }
 

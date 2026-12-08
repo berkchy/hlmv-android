@@ -16,6 +16,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -31,11 +33,18 @@ import kotlin.math.hypot
 fun Viewport(
     vm: MdlViewModel,
     modifier: Modifier = Modifier,
+    modelViewportWidth: Dp = Dp.Unspecified,
     cameraResetRequest: Int = 0
 ) {
     val state = vm.state
     val context = LocalContext.current
+    val density = LocalDensity.current.density
     val renderer = remember { ModelRenderer() }
+    renderer.modelViewportWidthPx = if (modelViewportWidth == Dp.Unspecified) {
+        null
+    } else {
+        { (modelViewportWidth.value * density).toInt().coerceAtLeast(1) }
+    }
     val scene = remember(
         state.document,
         state.textureDocument,
