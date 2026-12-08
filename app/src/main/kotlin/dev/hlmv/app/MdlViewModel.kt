@@ -700,7 +700,19 @@ class MdlViewModel : ViewModel() {
 
     fun modelBounds(): Array<Vec3>? {
         val doc = state.document ?: return null
-        return OverlayBuilder.modelBounds(doc.model)
+        val bind = OverlayBuilder.modelBounds(doc.model)
+        if (bind.size < 2) return bind
+        var min = bind[0]
+        var max = bind[1]
+        for (seq in doc.model.sequences) {
+            val a = seq.bbMin
+            val b = seq.bbMax
+            if (a.x > b.x || a.y > b.y || a.z > b.z) continue
+            if (a.x == 0f && a.y == 0f && a.z == 0f && b.x == 0f && b.y == 0f && b.z == 0f) continue
+            min = Vec3(minOf(min.x, a.x), minOf(min.y, a.y), minOf(min.z, a.z))
+            max = Vec3(maxOf(max.x, b.x), maxOf(max.y, b.y), maxOf(max.z, b.z))
+        }
+        return arrayOf(min, max)
     }
 
     fun buildScene(): Scene? {

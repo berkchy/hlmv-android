@@ -1,10 +1,10 @@
 package dev.hlmv.app.ui
 
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DirectionsRun
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
@@ -34,12 +32,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,6 +46,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.hlmv.app.MdlViewModel
+import kotlinx.coroutines.launch
 
 private data class InspectorTabSpec(val title: String, val icon: ImageVector)
 
@@ -77,22 +77,35 @@ fun RightInspectorPanel(
     onReplacePng: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
-    val minWidth = maxWidth * 0.38f
-    val maxPanelWidth = maxWidth * 0.62f
-    val dragHandle = Modifier.pointerInput(maxWidth, expanded, panelWidth) {
+    // Gesture state is read through updated states and the pointerInput has a
+    // stable (Unit) key. Changing the key mid-drag would cancel the ongoing
+    // gesture, which made the panel lag behind the finger and stop early.
+    val currentMaxWidth by rememberUpdatedState(maxWidth)
+    val currentPanelWidth by rememberUpdatedState(panelWidth)
+    val currentExpanded by rememberUpdatedState(expanded)
+    val currentOnWidthChange by rememberUpdatedState(onWidthChange)
+    val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+
+    val dragHandle = Modifier.pointerInput(Unit) {
+        launch {
+            detectTapGestures(
+                onTap = {
+                    currentOnExpandedChange(!currentExpanded)
+                }
+            )
+        }
         detectHorizontalDragGestures { change, dragAmount ->
             change.consume()
-            if (!expanded) onExpandedChange(true)
-            val delta = with(density) { (-dragAmount).toDp() }
-            onWidthChange((panelWidth + delta).coerceIn(minWidth, maxPanelWidth))
+            if (!currentExpanded) currentOnExpandedChange(true)
+            val delta = (-dragAmount).toDp()
+            val minWidth = currentMaxWidth * 0.38f
+            val maxPanelWidth = currentMaxWidth * 0.62f
+            currentOnWidthChange((currentPanelWidth + delta).coerceIn(minWidth, maxPanelWidth))
         }
     }
 
     Box(
-        modifier = modifier
-            .width(if (expanded) panelWidth else 26.dp)
-            .animateContentSize()
+        modifier = modifier.width(if (expanded) panelWidth else 24.dp)
     ) {
         if (expanded) {
             Surface(
@@ -137,68 +150,45 @@ fun RightInspectorPanel(
                 }
             }
 
-            Surface(
+            EdgeHandle(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .offset(x = (-13).dp)
-                    .width(26.dp)
-                    .height(72.dp)
-                    .then(dragHandle),
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                shadowElevation = 6.dp,
-                border = BorderStroke(
-                    1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
-                )
-            ) {
-                HandleGrip(
-                    expanded = true,
-                    onToggle = { onExpandedChange(false) }
-                )
-            }
+                    .offset(x = (-12).dp)
+                    .then(dragHandle)
+            )
         } else {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .then(dragHandle),
+                modifier = Modifier.fillMaxSize().then(dragHandle),
                 contentAlignment = Alignment.Center
             ) {
-                HandleGrip(
-                    expanded = false,
-                    onToggle = { onExpandedChange(true) }
-                )
+                EdgeHandleVisual()
             }
         }
     }
 }
 
 @Composable
-private fun HandleGrip(expanded: Boolean, onToggle: () -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-        modifier = Modifier.fillMaxSize()
+private fun EdgeHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.size(width = 24.dp, height = 64.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.size(24.dp).clickable { onToggle() },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                if (expanded) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
-                contentDescription = if (expanded) "Collapse inspector" else "Expand inspector",
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-        Surface(
-            modifier = Modifier.width(4.dp).height(34.dp),
-            shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        ) {}
+        EdgeHandleVisual()
     }
+}
+
+@Composable
+private fun EdgeHandleVisual() {
+    Surface(
+        modifier = Modifier.width(10.dp).height(56.dp),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 4.dp,
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
+        )
+    ) {}
 }
 
 @Composable
