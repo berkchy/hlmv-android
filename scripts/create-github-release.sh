@@ -208,7 +208,7 @@ ${CHANGELOG}
 - Animasyon sekmesi: sekans seçimi, otomatik oynatma, döngü, hız ve kare kaydırma kontrolleri.
 - Sağ kenara sabitlenmiş Inspector paneli (Anim / Body / Textures / Rig / Info sekmeleri) ve altta hap (pill) şeklinde hızlı eylem çubuğu: Aç, Ayrıştır, Derle, Görünümü Sıfırla.
 - Crowbar düzeninde ayrıştırma: .qc, referans/root .smd, <model>_anims/*.smd ve indeksli .bmp dokular.
-- Tek adımlı derleme: QQ (.qc) klasörü seçilir, çıktı otomatik olarak cihazda /storage/emulated/0/hlmv/models/ altına <dosya_adi>.mdl olarak yazılır; ilerleme ve günlükler %60 karartmalı açılır pencerede gösterilir.
+- Tek adımlı derleme: QC (.qc) klasörü seçilir, çıktı otomatik olarak cihazda /storage/emulated/0/hlmv/models/ altına <dosya_adi>.mdl olarak yazılır; ilerleme ve günlükler %60 karartmalı açılır pencerede gösterilir.
 - Depolama izinleri akışı (tüm dosya erişimi / legacy yazma izni) ve uygulama çökme raporlayıcı.
 
 ## Kurulum

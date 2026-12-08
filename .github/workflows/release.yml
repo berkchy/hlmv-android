@@ -117,7 +117,7 @@ jobs:
           if [ -z "$APK" ] || [ ! -f "$APK" ]; then echo "Signed APK missing"; exit 1; fi
           CERTS=$("$BUILD_TOOLS/apksigner" verify --print-certs "$APK")
           echo "$CERTS"
-          SIGNER_SHA=$(printf '%s\n' "$CERTS" | grep -i "SHA-256" | head -n 1 | cut -d: -f2- | tr -d ' \t' || true)
+          SIGNER_SHA=$(printf '%s\n' "$CERTS" | awk -F': ' '/SHA-256/ {gsub(/[[:space:]]/, "", $NF); print $NF; exit}' || true)
           if [ -n "$SIGNER_SHA" ]; then
             echo "SIGNER_SHA256=$SIGNER_SHA" >> "$GITHUB_ENV"
           fi
