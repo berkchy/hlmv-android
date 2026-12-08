@@ -1,6 +1,7 @@
 package dev.hlmv.app.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -15,17 +16,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -33,10 +36,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.hlmv.app.MdlViewModel
+
+private val InspectorTabTitles = listOf("Anim", "Body", "Textures", "Rig", "Info")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,7 +64,6 @@ fun RightInspectorPanel(
     onReplacePng: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tabs = listOf("Anim", "Body", "Textures", "Rig", "Info")
     val density = LocalDensity.current
     val minWidth = 200.dp.coerceAtMost(maxWidth * 0.9f)
     val dragHandle = Modifier.pointerInput(maxWidth, expanded, panelWidth) {
@@ -114,40 +119,16 @@ fun RightInspectorPanel(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 0.dp,
                 shadowElevation = 8.dp,
-                border = androidx.compose.foundation.BorderStroke(
+                border = BorderStroke(
                     1.dp,
                     MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
             ) {
                 Column(Modifier.fillMaxSize()) {
-                    ScrollableTabRow(
-                        selectedTabIndex = tab,
-                        modifier = Modifier.fillMaxWidth(),
-                        edgePadding = 8.dp,
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        divider = {}
-                    ) {
-                        tabs.forEachIndexed { i, title ->
-                            Tab(
-                                selected = tab == i,
-                                onClick = { onTabSelected(i) },
-                                selectedContentColor = MaterialTheme.colorScheme.onSurface,
-                                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.height(48.dp),
-                                text = {
-                                    Text(
-                                        title,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            )
-                        }
-                    }
-
+                    InspectorTabStrip(
+                        selectedTab = tab.coerceIn(0, InspectorTabTitles.lastIndex),
+                        onTabSelected = onTabSelected
+                    )
                     Box(Modifier.fillMaxWidth().weight(1f)) {
                         when (tab) {
                             0 -> AnimationsTab(vm)
@@ -173,6 +154,64 @@ fun RightInspectorPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InspectorTabStrip(
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit
+) {
+    ScrollableTabRow(
+        selectedTabIndex = selectedTab,
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        edgePadding = 4.dp,
+        divider = {
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                thickness = 1.dp
+            )
+        },
+        indicator = { tabPositions ->
+            if (selectedTab in tabPositions.indices) {
+                TabRowDefaults.Indicator(
+                    modifier = Modifier
+                        .tabIndicatorOffset(tabPositions[selectedTab])
+                        .padding(horizontal = 8.dp)
+                        .height(3.dp),
+                    height = 3.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    ) {
+        InspectorTabTitles.forEachIndexed { index, title ->
+            val selected = index == selectedTab
+            Tab(
+                selected = selected,
+                onClick = { onTabSelected(index) },
+                selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .widthIn(min = 58.dp, max = 92.dp)
+                    .height(44.dp)
+                    .padding(horizontal = 2.dp),
+                text = {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
         }
     }
 }

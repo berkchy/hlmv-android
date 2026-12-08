@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -73,6 +73,17 @@ class TextureActions(
 )
 
 @Composable
+private fun ButtonLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis
+    )
+}
+
+@Composable
 fun AnimationsTab(vm: MdlViewModel) {
     val state = vm.state
     val model = state.document?.model ?: return
@@ -97,8 +108,17 @@ fun AnimationsTab(vm: MdlViewModel) {
     ) {
         InspectorCard("Sequence", "Choose the GoldSrc animation and playback order.") {
             Box(Modifier.fillMaxWidth()) {
-                OutlinedButton(onClick = { menuOpen = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text(seq.label.ifBlank { "<unnamed>" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                OutlinedButton(
+                    onClick = { menuOpen = true },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        seq.label.ifBlank { "<unnamed>" },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 DropdownMenu(
                     expanded = menuOpen,
@@ -107,7 +127,14 @@ fun AnimationsTab(vm: MdlViewModel) {
                 ) {
                     model.sequences.forEachIndexed { i, s ->
                         DropdownMenuItem(
-                            text = { Text("$i  ${s.label}") },
+                            text = {
+                                Text(
+                                    "$i  ${s.label}",
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
                             modifier = Modifier
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                                 .background(
@@ -144,7 +171,9 @@ fun AnimationsTab(vm: MdlViewModel) {
                             "#$sequenceIndex / $seqCount",
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                             fontFamily = FontFamily.Monospace,
-                            maxLines = 1
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -164,11 +193,22 @@ fun AnimationsTab(vm: MdlViewModel) {
                 ) {
                     FilledTonalButton(
                         onClick = { vm.togglePlay() },
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Icon(if (vm.playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = null)
+                        Icon(
+                            if (vm.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text(if (vm.playing) "Pause" else "Play", style = MaterialTheme.typography.labelLarge)
+                        Text(
+                            if (vm.playing) "Pause" else "Play",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -288,13 +328,13 @@ private fun InspectorCard(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(
-            Modifier.padding(16.dp),
+            Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SectionTitle(title, subtitle)
@@ -304,7 +344,7 @@ private fun InspectorCard(
 }
 
 @Composable
-private fun inspectorSpacing() = 16.dp
+private fun inspectorSpacing() = 12.dp
 
 @Composable
 private fun SliderRow(
@@ -314,65 +354,35 @@ private fun SliderRow(
     readout: String,
     onChange: (Float) -> Unit
 ) {
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-        val compact = maxWidth < 260.dp
-        if (compact) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        label,
-                        style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 4.dp)
-                    )
-                    Text(
-                        readout,
-                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                        fontFamily = FontFamily.Monospace,
-                        maxLines = 1
-                    )
-                }
-                Slider(
-                    value = value,
-                    onValueChange = onChange,
-                    valueRange = range,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        } else {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(0.34f).padding(end = 4.dp)
-                )
-                Slider(
-                    value = value,
-                    onValueChange = onChange,
-                    valueRange = range,
-                    modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-                )
-                Text(
-                    readout,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    fontFamily = FontFamily.Monospace,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(vertical = 4.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).padding(end = 8.dp)
+            )
+            Text(
+                readout,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
         }
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }
 
@@ -497,7 +507,7 @@ fun TexturesTab(vm: MdlViewModel, actions: TextureActions) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Button(onClick = actions.openTextures, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text("Load T.mdl")
+                    ButtonLabel("Load T.mdl")
                 }
             }
         }
@@ -517,7 +527,7 @@ fun TexturesTab(vm: MdlViewModel, actions: TextureActions) {
                 IconButton(
                     onClick = { vm.selectTexture(index - 1) },
                     enabled = index > 0,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(40.dp)
                 ) { Icon(Icons.Default.ChevronLeft, contentDescription = null) }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -539,7 +549,7 @@ fun TexturesTab(vm: MdlViewModel, actions: TextureActions) {
                 IconButton(
                     onClick = { vm.selectTexture(index + 1) },
                     enabled = index < textures.lastIndex,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(40.dp)
                 ) { Icon(Icons.Default.ChevronRight, contentDescription = null) }
             }
             val bitmap = remember(tex, state.textureVersion, state.revision) { vm.textureBitmap(index) }
@@ -578,15 +588,23 @@ fun TexturesTab(vm: MdlViewModel, actions: TextureActions) {
         }
 
         InspectorCard("Image", "Replacement images are scaled and re-quantized.") {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = { actions.exportPng(index) }, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Export PNG")
+                Button(
+                    onClick = { actions.exportPng(index) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    ButtonLabel("Export PNG")
                 }
-                OutlinedButton(onClick = actions.replacePng, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Replace image")
+                OutlinedButton(
+                    onClick = actions.replacePng,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    ButtonLabel("Replace image")
                 }
             }
             Text(
@@ -598,7 +616,7 @@ fun TexturesTab(vm: MdlViewModel, actions: TextureActions) {
 
         InspectorCard("Files", "GoldSrc texture file actions.") {
             Button(onClick = actions.openTextures, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text("Load T.mdl")
+                ButtonLabel("Load T.mdl")
             }
             val texDoc = state.textureDocument
             if (texDoc != null) {
@@ -612,7 +630,7 @@ fun TexturesTab(vm: MdlViewModel, actions: TextureActions) {
                 OutlinedButton(
                     onClick = actions.saveTextures,
                     modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) { Text("Save T.mdl") }
+                ) { ButtonLabel("Save T.mdl") }
             }
             if (state.document?.model?.textures?.isEmpty() == true && texDoc == null) {
                 Text(
@@ -644,7 +662,15 @@ fun RigTab(vm: MdlViewModel) {
                     FilterChip(
                         selected = state.mode == mode.mode,
                         onClick = { vm.setMode(mode.mode) },
-                        label = { Text(mode.name, style = MaterialTheme.typography.labelSmall) }
+                        label = {
+                            Text(
+                                mode.name,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     )
                 }
             }
@@ -665,16 +691,19 @@ fun RigTab(vm: MdlViewModel) {
                 ) {
                     OutlinedButton(
                         onClick = { vm.setViewmodelFov(75f) },
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("75°") }
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) { ButtonLabel("75°") }
                     OutlinedButton(
                         onClick = { vm.setViewmodelFov(90f) },
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("90°") }
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) { ButtonLabel("90°") }
                     OutlinedButton(
                         onClick = { vm.resetViewmodelCamera() },
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("Reset") }
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+                    ) { ButtonLabel("Reset") }
                 }
                 OffsetRow("Right", state.viewmodelOffsetX) { vm.setViewmodelOffset(0, it) }
                 OffsetRow("Up", state.viewmodelOffsetY) { vm.setViewmodelOffset(1, it) }
@@ -730,36 +759,18 @@ fun RigTab(vm: MdlViewModel) {
                         if (open) {
                             for (c in 0 until 6) {
                                 val range = if (c < 3) -128f..128f else -3.15f..3.15f
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        channelName(c),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(0.34f).padding(end = 4.dp)
-                                    )
-                                    Slider(
-                                        value = bone.value[c].coerceIn(range.start, range.endInclusive),
-                                        onValueChange = { vm.setBoneValue(i, c, it) },
-                                        valueRange = range,
-                                        modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-                                    )
-                                    Text(
-                                        "%.2f".format(bone.value[c]),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                        fontFamily = FontFamily.Monospace,
-                                        maxLines = 1
-                                    )
-                                }
+                                SliderRow(
+                                    label = channelName(c),
+                                    value = bone.value[c].coerceIn(range.start, range.endInclusive),
+                                    range = range,
+                                    readout = "%.2f".format(bone.value[c]),
+                                    onChange = { vm.setBoneValue(i, c, it) }
+                                )
                             }
                             OutlinedButton(
                                 onClick = { vm.resetBone(i) },
                                 modifier = Modifier.fillMaxWidth().height(48.dp)
-                            ) { Text("Reset bone") }
+                            ) { ButtonLabel("Reset bone") }
                         }
                     }
                 }
@@ -773,22 +784,51 @@ fun RigTab(vm: MdlViewModel) {
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Text("HB $i", style = MaterialTheme.typography.labelSmall, modifier = Modifier.width(48.dp))
-                        Text("bone ${hb.bone}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(64.dp))
-                        MiniStepper(
-                            onMinus = { vm.setHitboxBone(i, hb.bone - 1) },
-                            onPlus = { vm.setHitboxBone(i, hb.bone + 1) }
+                        Text(
+                            "Hitbox $i",
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text("group ${hb.group}", style = MaterialTheme.typography.bodySmall)
-                        MiniStepper(
-                            onMinus = { vm.setHitboxGroup(i, hb.group - 1) },
-                            onPlus = { vm.setHitboxGroup(i, hb.group + 1) }
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Bone ${hb.bone}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 4.dp)
+                            )
+                            MiniStepper(
+                                onMinus = { vm.setHitboxBone(i, hb.bone - 1) },
+                                onPlus = { vm.setHitboxBone(i, hb.bone + 1) }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Group ${hb.group}",
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f).padding(end = 4.dp)
+                            )
+                            MiniStepper(
+                                onMinus = { vm.setHitboxGroup(i, hb.group - 1) },
+                                onPlus = { vm.setHitboxGroup(i, hb.group + 1) }
+                            )
+                        }
                     }
                 }
             }
@@ -801,23 +841,33 @@ fun RigTab(vm: MdlViewModel) {
                     shape = MaterialTheme.shapes.small,
                     color = MaterialTheme.colorScheme.surfaceContainer
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "$i ${att.name}",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            MiniStepper(
+                                onMinus = { vm.setAttachmentBone(i, att.bone - 1) },
+                                onPlus = { vm.setAttachmentBone(i, att.bone + 1) }
+                            )
+                        }
                         Text(
-                            "$i ${att.name}",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            "Bone ${att.bone}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis
-                        )
-                        Text("bone ${att.bone}", style = MaterialTheme.typography.bodySmall)
-                        MiniStepper(
-                            onMinus = { vm.setAttachmentBone(i, att.bone - 1) },
-                            onPlus = { vm.setAttachmentBone(i, att.bone + 1) }
                         )
                     }
                 }
@@ -902,25 +952,30 @@ fun InfoTab(
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !state.decompiling
             ) {
-                Text("Decompile (.qc / .smd)")
+                ButtonLabel("Decompile (.qc / .smd)")
             }
             OutlinedButton(
                 onClick = onDecompileFolder,
                 modifier = Modifier.fillMaxWidth().height(48.dp),
                 enabled = !state.decompiling
-            ) { Text("Export to folder") }
-            Row(
+            ) { ButtonLabel("Export to folder") }
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Button(onClick = onSave, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text("Save / Export .mdl")
+                Button(
+                    onClick = onSave,
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    ButtonLabel("Save / Export .mdl")
                 }
                 if (state.textureDocument != null) {
                     OutlinedButton(
                         onClick = onSaveTextures,
-                        modifier = Modifier.weight(1f).height(48.dp)
-                    ) { Text("Save T.mdl") }
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+                    ) { ButtonLabel("Save T.mdl") }
                 }
             }
             Text(
@@ -952,7 +1007,9 @@ private fun SectionTitle(text: String, subtitle: String? = null) {
                 fontSize = titleStyle.fontSize * 2f,
                 lineHeight = titleStyle.lineHeight * 2f
             ),
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
         if (subtitle != null) {
             Spacer(Modifier.height(4.dp))
@@ -969,10 +1026,9 @@ private fun SectionTitle(text: String, subtitle: String? = null) {
 
 @Composable
 private fun InfoLine(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Column(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(vertical = 3.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             label,
@@ -980,48 +1036,25 @@ private fun InfoLine(label: String, value: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).padding(end = 12.dp)
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             value,
             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false)
+            fontFamily = FontFamily.Monospace
         )
     }
 }
 
 @Composable
 private fun OffsetRow(label: String, value: Float, onChange: (Float) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(0.34f).padding(end = 4.dp)
-        )
-        Slider(
-            value = value,
-            onValueChange = onChange,
-            valueRange = -64f..64f,
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp)
-        )
-        Text(
-            "%.1f".format(value),
-            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-            fontFamily = FontFamily.Monospace,
-            maxLines = 1
-        )
-    }
+    SliderRow(
+        label = label,
+        value = value,
+        range = -64f..64f,
+        readout = "%.1f".format(value),
+        onChange = onChange
+    )
 }
 
 @Composable
@@ -1068,10 +1101,10 @@ private fun FlagRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit
 
 @Composable
 private fun MiniStepper(onMinus: () -> Unit, onPlus: () -> Unit) {
-    IconButton(onClick = onMinus, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = onMinus, modifier = Modifier.size(40.dp)) {
         Icon(Icons.Default.Remove, contentDescription = null, modifier = Modifier.height(16.dp))
     }
-    IconButton(onClick = onPlus, modifier = Modifier.size(48.dp)) {
+    IconButton(onClick = onPlus, modifier = Modifier.size(40.dp)) {
         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.height(16.dp))
     }
 }
