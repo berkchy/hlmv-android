@@ -59,6 +59,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -95,8 +96,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val state = vm.state
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var panelExpanded by rememberSaveable { mutableStateOf(true) }
-    var panelWidthFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
+    var panelOpenFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
+    var panelVisibleFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
+    var panelDragging by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableIntStateOf(-1) }
     var cameraResetTick by remember { mutableIntStateOf(0) }
     val requestCameraReset: () -> Unit = { cameraResetTick++ }
@@ -269,75 +271,30 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            val titleStyle = MaterialTheme.typography.titleMedium
-            val subtitleStyle = MaterialTheme.typography.labelSmall
-            val screenWidthDp = LocalConfiguration.current.screenWidthDp
-            val compact = screenWidthDp < 420
-            val topBarHeight = (if (compact) 88.dp else 96.dp) * maxOf(1f, LocalDensity.current.fontScale)
-            val barSpacing = if (compact) 4.dp else 8.dp
-            TopAppBar(
-                expandedHeight = topBarHeight,
-                colors = TopAppBarDefaults.topAppBarColors(
-        containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
-                    actionIconContentColor = MaterialTheme.colorScheme.onBackground
-                ),
-                navigationIcon = {},
-                title = {
-                    val model = state.document?.model
-                    Row(
-                modifier = Modifier.fillMaxWidth().fillMaxHeight().padding(start = if (compact) 4.dp else 8.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(barSpacing)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.ic_launcher_foreground),
-                            contentDescription = null,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight().padding(vertical = 4.dp),
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                state.document?.displayName ?: "Android HLMV",
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = titleStyle.copy(lineHeight = titleStyle.fontSize * 1.25f),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                if (model == null) {
-                                    "GoldSrc model viewer"
-                                } else {
-                                    "v${model.header.version}  ·  ${model.sequences.size} seq  ·  ${model.bones.size} bones  ·  " +
-                                        if (state.dirty) "unsaved" else "loaded"
-                                },
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                style = subtitleStyle.copy(lineHeight = subtitleStyle.fontSize * 1.25f),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            )
-        }
+        snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val doc = state.document
             val contentMaxWidth = maxWidth
-            val panelTargetWidth = (contentMaxWidth * panelWidthFraction)
+            val panelHandleWidth = 24.dp
+            val openPanelWidth = (contentMaxWidth * panelOpenFraction)
                 .coerceIn(contentMaxWidth * 0.38f, contentMaxWidth * 0.62f)
-            val viewportWidth = if (doc != null && panelExpanded) {
-                (contentMaxWidth - panelTargetWidth).coerceAtLeast(1.dp)
+            val visiblePanelWidth = (contentMaxWidth * panelVisibleFraction)
+                .coerceIn(panelHandleWidth, openPanelWidth)
+            val panelIsExpanded = visiblePanelWidth > panelHandleWidth + 0.5.dp
+            val settledVisibleWidth = remember { mutableFloatStateOf(visiblePanelWidth.value) }
+            SideEffect {
+                if (!panelDragging) {
+                    settledVisibleWidth.floatValue = visiblePanelWidth.value
+                }
+            }
+            val viewportPanelWidth = if (panelDragging) {
+                settledVisibleWidth.floatValue.dp
+            } else {
+                visiblePanelWidth
+            }
+            val viewportWidth = if (doc != null) {
+                (contentMaxWidth - viewportPanelWidth).coerceAtLeast(1.dp)
             } else {
                 contentMaxWidth
             }
@@ -404,12 +361,25 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                     vm = vm,
                     tab = tab,
                     onTabSelected = { tab = it },
-                    expanded = panelExpanded,
-                    onExpandedChange = { panelExpanded = it },
-                    panelWidth = panelTargetWidth,
-                    onWidthChange = { width ->
-                        panelWidthFraction = (width / contentMaxWidth).coerceIn(0.38f, 0.62f)
+                    expanded = panelIsExpanded,
+                    onExpandedChange = { expand ->
+                        panelVisibleFraction = if (expand) {
+                            panelOpenFraction
+                        } else {
+                            panelHandleWidth.value / contentMaxWidth.value
+                        }
                     },
+                    panelWidth = openPanelWidth,
+                    visibleWidth = visiblePanelWidth,
+                    onVisibleWidthChange = { width ->
+                        panelVisibleFraction = width.value / contentMaxWidth.value
+                        if (width > openPanelWidth) {
+                            panelOpenFraction = (width.value / contentMaxWidth.value)
+                                .coerceIn(0.38f, 0.62f)
+                        }
+                    },
+                    onDragStart = { panelDragging = true },
+                    onDragEnd = { panelDragging = false },
                     maxWidth = contentMaxWidth,
                     onSave = saveMain,
                     onSaveTextures = {

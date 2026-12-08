@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +66,10 @@ fun RightInspectorPanel(
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     panelWidth: Dp,
-    onWidthChange: (Dp) -> Unit,
+    visibleWidth: Dp,
+    onVisibleWidthChange: (Dp) -> Unit,
+    onDragStart: () -> Unit = {},
+    onDragEnd: () -> Unit = {},
     maxWidth: Dp,
     onSave: () -> Unit,
     onSaveTextures: () -> Unit,
@@ -80,10 +84,12 @@ fun RightInspectorPanel(
     // stable (Unit) key. Changing the key mid-drag would cancel the ongoing
     // gesture, which made the panel lag behind the finger and stop early.
     val currentMaxWidth by rememberUpdatedState(maxWidth)
-    val currentPanelWidth by rememberUpdatedState(panelWidth)
+    val currentVisibleWidth by rememberUpdatedState(visibleWidth)
     val currentExpanded by rememberUpdatedState(expanded)
-    val currentOnWidthChange by rememberUpdatedState(onWidthChange)
+    val currentOnVisibleWidthChange by rememberUpdatedState(onVisibleWidthChange)
     val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
 
     val tapHandle = Modifier.pointerInput(Unit) {
         detectTapGestures(
@@ -93,18 +99,31 @@ fun RightInspectorPanel(
         )
     }
     val dragHandle = Modifier.pointerInput(Unit) {
-        detectHorizontalDragGestures { change, dragAmount ->
-            change.consume()
-            if (!currentExpanded) currentOnExpandedChange(true)
-            val delta = (-dragAmount).toDp()
-            val minWidth = currentMaxWidth * 0.38f
-            val maxPanelWidth = currentMaxWidth * 0.62f
-            currentOnWidthChange((currentPanelWidth + delta).coerceIn(minWidth, maxPanelWidth))
-        }
+        detectHorizontalDragGestures(
+            onDragStart = { currentOnDragStart() },
+            onHorizontalDrag = { change, dragAmount ->
+                change.consume()
+                val delta = (-dragAmount).toDp()
+                val maxPanelWidth = currentMaxWidth * 0.62f
+                currentOnVisibleWidthChange(
+                    (currentVisibleWidth + delta).coerceIn(24.dp, maxPanelWidth)
+                )
+            },
+            onDragEnd = { currentOnDragEnd() },
+            onDragCancel = { currentOnDragEnd() }
+        )
     }
 
     Box(
-        modifier = modifier.width(if (expanded) panelWidth else 24.dp)
+        modifier = modifier
+            .width(if (expanded) panelWidth else 24.dp)
+            .graphicsLayer {
+                translationX = if (expanded) {
+                    (panelWidth - visibleWidth).toPx()
+                } else {
+                    0f
+                }
+            }
     ) {
         if (expanded) {
             Surface(

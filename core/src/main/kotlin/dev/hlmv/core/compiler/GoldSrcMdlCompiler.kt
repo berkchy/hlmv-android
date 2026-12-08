@@ -1,5 +1,6 @@
 package dev.hlmv.core.compiler
 
+import dev.hlmv.core.concurrent.parallelMapInOrder
 import dev.hlmv.core.math.Mat4
 import dev.hlmv.core.math.Quat
 import dev.hlmv.core.math.Vec3
@@ -37,6 +38,7 @@ object GoldSrcMdlCompiler {
     ): ByteArray {
         val qc = QcParser.parse(qcText)
         onLog(CompileLog("Parsed QC: ${qc.modelname}", 0.02f))
+        onLog(CompileLog("Parallel workers: ${Runtime.getRuntime().availableProcessors()}", 0.03f))
         val scale = if (qc.scale.isFinite() && abs(qc.scale) > 1e-8f) qc.scale else 1f
         val origin = vec3(qc.origin)
         val references = ArrayList<PendingModel>()
@@ -50,20 +52,19 @@ object GoldSrcMdlCompiler {
 
         if (qc.bodies.isNotEmpty() || qc.bodygroups.isNotEmpty()) {
             val groups = ArrayList<PendingBodyPart>()
-            for (body in qc.bodies.filterNot { it.blank }) {
-                val pending = loadReference(body, smdProvider, scale, origin)
+            val plainBodies = qc.bodies.filterNot { it.blank }
+            val plainLoaded = parallelMapInOrder(plainBodies) { body ->
+                loadReference(body, smdProvider, scale, origin)
+            }
+            plainBodies.zip(plainLoaded).forEach { (body, pending) ->
                 groups.add(PendingBodyPart(body.name.ifBlank { "studio" }, listOf(pending)))
             }
             for (group in qc.bodygroups) {
-                val models = ArrayList<PendingModel>()
-                var blankSeen = false
-                for (body in group.models) {
-                    if (body.blank || body.file.equals("blank", true)) {
-                        blankSeen = true
-                    } else {
-                        models.add(loadReference(body, smdProvider, scale, origin))
-                    }
-                }
+                val nonBlankBodies = group.models.filterNot { it.blank || it.file.equals("blank", true) }
+                val models = parallelMapInOrder(nonBlankBodies) { body ->
+                    loadReference(body, smdProvider, scale, origin)
+                }.toMutableList()
+                val blankSeen = group.models.any { it.blank || it.file.equals("blank", true) }
                 if (blankSeen) {
                     models.add(PendingModel("blank", emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), 0f))
                 }
@@ -115,8 +116,7 @@ object GoldSrcMdlCompiler {
             textureFlags[key] = (textureFlags[key] ?: 0) or modeFlag(mode.mode)
         }
 
-        val compiledTextures = ArrayList<CompiledTexture>()
-        for ((textureNumber, name) in qcTextureNames.withIndex()) {
+        val compiledTextures = parallelMapInOrder(qcTextureNames.withIndex().toList()) { (textureNumber, name) ->
             val image = imageProvider(name) ?: imageProvider(name.removeSuffix(".bmp")) ?: imageProvider(name + ".png")
             val quantized = if (image?.indexedPixels != null && image.indexedPalette != null && image.width * image.height == image.indexedPixels.size) {
                 TextureQuantizer.Quantized(
@@ -129,15 +129,13 @@ object GoldSrcMdlCompiler {
                 TextureQuantizer.quantize(image?.clamped()?.argb ?: IntArray(1) { 0xFFFFFFFF.toInt() }, forceMasked = true)
             }
             val flags = (textureFlags[name] ?: 0) or if (quantized.hasAlpha) Texture.FLAG_MASKED else 0
-            compiledTextures.add(
-                CompiledTexture(
-                    name = name,
-                    palette = quantized.palette.copyOf(256),
-                    pixels = quantized.pixels,
-                    flags = flags,
-                    width = image?.width?.coerceAtLeast(1) ?: quantized.pixels.size.coerceAtLeast(1),
-                    height = image?.height?.coerceAtLeast(1) ?: 1
-                )
+            val compiled = CompiledTexture(
+                name = name,
+                palette = quantized.palette.copyOf(256),
+                pixels = quantized.pixels,
+                flags = flags,
+                width = image?.width?.coerceAtLeast(1) ?: quantized.pixels.size.coerceAtLeast(1),
+                height = image?.height?.coerceAtLeast(1) ?: 1
             )
             onLog(
                 CompileLog(
@@ -145,6 +143,7 @@ object GoldSrcMdlCompiler {
                     0.12f + 0.23f * (textureNumber + 1) / qcTextureNames.size
                 )
             )
+            compiled
         }
 
         val numSkinRef = (compiledTextures.size).coerceAtLeast(1)
@@ -162,8 +161,7 @@ object GoldSrcMdlCompiler {
             }
         }
 
-        val sequences = ArrayList<CompiledSequence>()
-        for ((index, seq) in qc.sequences.withIndex()) {
+        val sequences = parallelMapInOrder(qc.sequences.withIndex().toList()) { (index, seq) ->
             val animationText = seq.animationPaths.firstNotNullOfOrNull { smdProvider(it) }
                 ?: throw IllegalArgumentException("Missing animation SMD for ${seq.name}: ${seq.animationPaths.joinToString()}")
             val animation = SmdParser.parseAnimation(animationText)
@@ -171,26 +169,24 @@ object GoldSrcMdlCompiler {
             val frameCount = (seq.numFrames?.coerceAtLeast(1) ?: frames.size.coerceAtLeast(1)).coerceAtMost(10000)
             val compiledFrames = buildFrames(frames, bones, frameCount, scale)
             val numFrames = compiledFrames.size.coerceAtLeast(1)
-            var motionType = seq.motionType
+            val motionType = seq.motionType
             val motionBone = seq.motionBone.coerceIn(0, boneCount - 1)
             val flags = (if (seq.loop) 1 else 0) or (if (seq.snap) 2 else 0) or (if (seq.delta) 4 else 0) or (if (seq.autoplay) 8 else 0)
-            sequences.add(
-                CompiledSequence(
-                    label = seq.name.ifBlank { "sequence_$index" },
-                    fps = if (seq.fps > 0.01f) seq.fps else 24f,
-                    flags = flags,
-                    activity = seq.activity,
-                    actWeight = seq.actWeight,
-                    events = seq.events.map { CompiledEvent(it.frame, it.event, it.type, it.options) },
-                    numFrames = numFrames,
-                    motionType = motionType,
-                    motionBone = motionBone,
-                    linearMovement = vec3(seq.linearMovement) * scale,
-                    numBlends = 1,
-                    blendParent = -1,
-                    frames = compiledFrames,
-                    animation = emptyList()
-                )
+            val compiled = CompiledSequence(
+                label = seq.name.ifBlank { "sequence_$index" },
+                fps = if (seq.fps > 0.01f) seq.fps else 24f,
+                flags = flags,
+                activity = seq.activity,
+                actWeight = seq.actWeight,
+                events = seq.events.map { CompiledEvent(it.frame, it.event, it.type, it.options) },
+                numFrames = numFrames,
+                motionType = motionType,
+                motionBone = motionBone,
+                linearMovement = vec3(seq.linearMovement) * scale,
+                numBlends = 1,
+                blendParent = -1,
+                frames = compiledFrames,
+                animation = emptyList()
             )
             onLog(
                 CompileLog(
@@ -198,6 +194,7 @@ object GoldSrcMdlCompiler {
                     0.35f + 0.3f * (index + 1) / qc.sequences.size.coerceAtLeast(1)
                 )
             )
+            compiled
         }
 
         computeBoneScales(bones, sequences)
@@ -375,7 +372,7 @@ object GoldSrcMdlCompiler {
     }
 
     private fun computeBoneScales(bones: Array<CompileBone>, sequences: List<CompiledSequence>) {
-        for (b in bones.indices) {
+        parallelMapInOrder(bones.indices.toList()) { b ->
             for (c in 0 until 6) {
                 var min = bones[b].value[c]
                 var max = bones[b].value[c]
@@ -389,6 +386,7 @@ object GoldSrcMdlCompiler {
                 val range = abs(max - min)
                 bones[b].scale[c] = if (range > 1e-8f) range / 32767f else 1f
             }
+            Unit
         }
     }
 

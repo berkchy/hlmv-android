@@ -1,6 +1,7 @@
 package dev.hlmv.core.writer
 
 import dev.hlmv.core.anim.AnimationEvaluator
+import dev.hlmv.core.concurrent.parallelMapInOrder
 import dev.hlmv.core.math.Mat4
 import dev.hlmv.core.math.Quat
 import dev.hlmv.core.math.Vec3
@@ -109,7 +110,7 @@ object GoldSrcDecompiler {
             onProgress(DecompileProgress(filesDone, totalFiles, path, message))
         }
 
-        for (plan in referencePlans) {
+        val referenceFiles = parallelMapInOrder(referencePlans) { plan ->
             val subModel = model.bodyParts.getOrNull(plan.bodyIndex)?.models?.getOrNull(plan.subIndex)
             val smd = if (plan.blank || subModel == null) {
                 referenceSmd(model, model.bones, rest, worlds, subModel = null, textureForMesh = { TriTexture(null, "untitled.bmp") })
@@ -123,20 +124,23 @@ object GoldSrcDecompiler {
                     textureForMesh = { meshSkinRef -> triTextureForMesh(model, textures, meshSkinRef, textureNames) }
                 )
             }
-            addFile(plan.fileName, utf8(smd), "Reference SMD ${plan.fileName}")
+            Triple(plan.fileName, utf8(smd), "Reference SMD ${plan.fileName}")
         }
+        referenceFiles.forEach { (path, bytes, message) -> addFile(path, bytes, message) }
 
-        for (plan in animationPlans) {
+        val animationFiles = parallelMapInOrder(animationPlans) { plan ->
             val sourceModel = if (plan.seq.seqGroup == 0) model else externalSequenceGroups[plan.seq.seqGroup] ?: model
             val smd = animationSmd(sourceModel, plan.seq)
-            addFile(plan.fileName, utf8(smd), "Animation SMD ${plan.fileName}")
+            Triple(plan.fileName, utf8(smd), "Animation SMD ${plan.fileName}")
         }
+        animationFiles.forEach { (path, bytes, message) -> addFile(path, bytes, message) }
 
-        for (index in textureNames.keys.sorted()) {
+        val textureFiles = parallelMapInOrder(textureNames.keys.sorted()) { index ->
             val texture = textures[index]
             val name = textureNames.getValue(index)
-            addFile(name, bmp8(texture), "8-bit BMP $name")
+            Triple(name, bmp8(texture), "8-bit BMP $name")
         }
+        textureFiles.forEach { (path, bytes, message) -> addFile(path, bytes, message) }
 
         val qc = qcFile(
             model = model,

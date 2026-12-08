@@ -38,6 +38,8 @@ import dev.hlmv.core.writer.MdlDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -607,12 +609,12 @@ class MdlViewModel : ViewModel() {
         val cdtexture = qc.cdtexture.ifBlank { "." }
 
         fun readDoc(doc: DocumentFile): ByteArray = Saf.readBytes(resolver, doc.uri)
-        val resolveCache = HashMap<String, DocumentFile?>()
+        val resolveCache = ConcurrentHashMap<String, Optional<DocumentFile>>()
         fun resolve(root: DocumentFile, base: String, name: String, texture: Boolean = false): DocumentFile? {
             val normalized = name.trim().removePrefix("./").removePrefix(".\\").replace('\\', '/')
             val effectiveBase = if (texture) cdtexture else cd
             val cacheKey = "${root.uri}|$effectiveBase|$normalized"
-            if (resolveCache.containsKey(cacheKey)) return resolveCache[cacheKey]
+            resolveCache[cacheKey]?.let { return it.orElse(null) }
             val candidates = listOfNotNull(
                 normalized,
                 if (effectiveBase != "." && effectiveBase != "/") effectiveBase.trimEnd('/') + "/" + normalized else normalized,
@@ -629,11 +631,11 @@ class MdlViewModel : ViewModel() {
                     if (current == null) break
                 }
                 if (current?.isFile == true) {
-                    resolveCache[cacheKey] = current
+                    resolveCache[cacheKey] = Optional.of(current)
                     return current
                 }
             }
-            resolveCache[cacheKey] = null
+            resolveCache[cacheKey] = Optional.empty()
             return null
         }
 
@@ -690,7 +692,7 @@ class MdlViewModel : ViewModel() {
             state = state.copy(
                 compileLogs = (state.compileLogs + log.message).takeLast(500),
                 compileProgress = if (progress != null && state.compiling) {
-                    progress.coerceIn(0f, 0.99f)
+                    maxOf(state.compileProgress, progress.coerceIn(0f, 0.99f))
                 } else {
                     state.compileProgress
                 }
