@@ -285,8 +285,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
             } else {
                 contentMaxWidth
             }
-            Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().weight(1f)) {
+            Box(Modifier.fillMaxSize()) {
             Viewport(
                 vm = vm,
                 modifier = Modifier.fillMaxSize(),
@@ -378,8 +377,8 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                     },
                     onReplacePng = { replaceTextureLauncher.launch(arrayOf("image/*")) },
                     modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
+                        .padding(bottom = 72.dp)
                 )
-            }
             }
             StudioHotbar(
                 canDecompile = doc != null && !state.decompiling,
@@ -388,7 +387,8 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                 onOpen = openModel,
                 onDecompile = onDecompileZip,
                 onCompile = onCompileQc,
-                onResetView = requestCameraReset
+                onResetView = requestCameraReset,
+                modifier = Modifier.align(Alignment.BottomCenter)
             )
         }
     }
@@ -427,15 +427,11 @@ private fun StudioHotbar(
     onOpen: () -> Unit,
     onDecompile: () -> Unit,
     onCompile: () -> Unit,
-    onResetView: () -> Unit
+    onResetView: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 0.dp
-    ) {
-        Surface(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
             shape = RoundedCornerShape(28.dp),
@@ -457,7 +453,6 @@ private fun StudioHotbar(
                 HotbarAction(Icons.Default.Refresh, "Reset View", canResetView, onResetView, Modifier.weight(1f))
             }
         }
-    }
 }
 
 @Composable
