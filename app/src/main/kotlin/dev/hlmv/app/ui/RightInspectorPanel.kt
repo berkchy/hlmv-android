@@ -30,7 +30,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.tabIndicatorOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -179,11 +178,11 @@ private fun InspectorTabStrip(
         },
         indicator = { tabPositions ->
             if (selectedTab in tabPositions.indices) {
+                val indicatorModifier = with(TabRowDefaults) {
+                    Modifier.tabIndicatorOffset(tabPositions[selectedTab])
+                }.padding(horizontal = 8.dp).height(3.dp)
                 TabRowDefaults.Indicator(
-                    modifier = Modifier
-                        .tabIndicatorOffset(tabPositions[selectedTab])
-                        .padding(horizontal = 8.dp)
-                        .height(3.dp),
+                    modifier = indicatorModifier,
                     height = 3.dp,
                     color = MaterialTheme.colorScheme.primary
                 )
