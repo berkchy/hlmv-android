@@ -29,9 +29,9 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,6 +73,29 @@ class TextureActions(
 )
 
 @Composable
+private fun SequenceNavButton(
+    enabled: Boolean,
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.size(40.dp),
+        shape = androidx.compose.foundation.shape.CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
+            alpha = if (enabled) 1f else 0.38f
+        ),
+        onClick = onClick,
+        enabled = enabled
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
 private fun ButtonLabel(text: String) {
     Text(
         text,
@@ -110,7 +133,9 @@ fun AnimationsTab(vm: MdlViewModel) {
             Box(Modifier.fillMaxWidth()) {
                 OutlinedButton(
                     onClick = { menuOpen = true },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
                     Text(
@@ -153,35 +178,52 @@ fun AnimationsTab(vm: MdlViewModel) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
             ) {
-                IconButton(
-                    onClick = { vm.setSequence(sequenceIndex - 1) },
+                SequenceNavButton(
                     enabled = sequenceIndex > 0,
-                    modifier = Modifier.size(40.dp)
-                ) { Icon(Icons.Default.ChevronLeft, contentDescription = "Previous sequence") }
-                Surface(
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    description = "Previous sequence",
+                    icon = Icons.Default.ChevronLeft,
+                    onClick = { vm.setSequence(sequenceIndex - 1) }
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 5.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            "#$sequenceIndex / $seqCount",
-                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                            fontFamily = FontFamily.Monospace,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    Surface(
+                        modifier = Modifier.size(40.dp),
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(
+                                "#$sequenceIndex",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFeatureSettings = "tnum",
+                                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                                ),
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
+                    Text(
+                        "/ $seqCount",
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                IconButton(
-                    onClick = { vm.setSequence(sequenceIndex + 1) },
+                SequenceNavButton(
                     enabled = sequenceIndex < seqCount - 1,
-                    modifier = Modifier.size(40.dp)
-                ) { Icon(Icons.Default.ChevronRight, contentDescription = "Next sequence") }
+                    description = "Next sequence",
+                    icon = Icons.Default.ChevronRight,
+                    onClick = { vm.setSequence(sequenceIndex + 1) }
+                )
             }
         }
 
@@ -191,9 +233,14 @@ fun AnimationsTab(vm: MdlViewModel) {
                     Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    FilledTonalButton(
+                    Button(
                         onClick = { vm.togglePlay() },
                         modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF17453A),
+                            contentColor = Color.White
+                        ),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Icon(
@@ -225,6 +272,21 @@ fun AnimationsTab(vm: MdlViewModel) {
                         )
                         Switch(checked = state.loop, onCheckedChange = { vm.setLoop(it) })
                     }
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(
+                            "Speed: %.1fx".format(state.speed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Slider(
+                            value = state.speed,
+                            onValueChange = { vm.setSpeed(it) },
+                            valueRange = 0.05f..3f,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -243,6 +305,30 @@ fun AnimationsTab(vm: MdlViewModel) {
                 }
             }
 
+            InspectorCard("Info") {
+                Text(
+                    "Bones: ${model.bones.size}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Sequences: ${model.sequences.size}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "Materials: ${model.textures.size}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
             InspectorCard("Frame / Speed", "Scrub timing or change playback rate.") {
                 SliderRow(
                     label = "Frame",
@@ -253,13 +339,6 @@ fun AnimationsTab(vm: MdlViewModel) {
                         vm.setPlayback(false)
                         vm.seek(it)
                     }
-                )
-                SliderRow(
-                    label = "Speed",
-                    value = state.speed,
-                    range = 0.05f..3f,
-                    readout = "%.2fx".format(state.speed),
-                    onChange = { vm.setSpeed(it) }
                 )
                 Text(
                     "${seq.numFrames} frames @ %.1f fps  [0..%d]".format(seq.fps, max.toInt()),
@@ -1005,9 +1084,10 @@ private fun SectionTitle(text: String, subtitle: String? = null) {
             text,
             style = titleStyle.copy(
                 fontSize = titleStyle.fontSize * 2f,
-                lineHeight = titleStyle.lineHeight * 2f
+                lineHeight = titleStyle.lineHeight * 2f,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
             ),
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )

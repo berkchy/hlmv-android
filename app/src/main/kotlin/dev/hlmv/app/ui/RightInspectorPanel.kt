@@ -7,44 +7,57 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material.icons.filled.DirectionsRun
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.hlmv.app.MdlViewModel
 
-private val InspectorTabTitles = listOf("Anim", "Body", "Textures", "Rig", "Info")
+private data class InspectorTabSpec(val title: String, val icon: ImageVector)
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val InspectorTabs = listOf(
+    InspectorTabSpec("Anim", Icons.Default.DirectionsRun),
+    InspectorTabSpec("Body", Icons.Default.Person),
+    InspectorTabSpec("Textures", Icons.Default.Palette),
+    InspectorTabSpec("Rig", Icons.Default.AccessibilityNew),
+    InspectorTabSpec("Info", Icons.Default.Info)
+)
+
 @Composable
 fun RightInspectorPanel(
     vm: MdlViewModel,
@@ -65,56 +78,25 @@ fun RightInspectorPanel(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val minWidth = 200.dp.coerceAtMost(maxWidth * 0.9f)
+    val minWidth = maxWidth * 0.38f
+    val maxPanelWidth = maxWidth * 0.62f
     val dragHandle = Modifier.pointerInput(maxWidth, expanded, panelWidth) {
         detectHorizontalDragGestures { change, dragAmount ->
             change.consume()
             if (!expanded) onExpandedChange(true)
             val delta = with(density) { (-dragAmount).toDp() }
-            onWidthChange((panelWidth + delta).coerceIn(minWidth, maxWidth * 0.92f))
+            onWidthChange((panelWidth + delta).coerceIn(minWidth, maxPanelWidth))
         }
     }
 
-    Row(
+    Box(
         modifier = modifier
             .width(if (expanded) panelWidth else 26.dp)
-            .animateContentSize(),
-        verticalAlignment = Alignment.CenterVertically
+            .animateContentSize()
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(26.dp)
-                .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .then(dragHandle),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier.size(24.dp).clickable { onExpandedChange(!expanded) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        if (expanded) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
-                        contentDescription = if (expanded) "Collapse inspector" else "Expand inspector",
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Surface(
-                    modifier = Modifier.width(4.dp).height(40.dp),
-                    shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.outlineVariant
-                ) {}
-            }
-        }
-
         if (expanded) {
             Surface(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
+                modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 0.dp,
@@ -126,7 +108,7 @@ fun RightInspectorPanel(
             ) {
                 Column(Modifier.fillMaxSize()) {
                     InspectorTabStrip(
-                        selectedTab = tab.coerceIn(0, InspectorTabTitles.lastIndex),
+                        selectedTab = tab.coerceIn(0, InspectorTabs.lastIndex),
                         onTabSelected = onTabSelected
                     )
                     Box(Modifier.fillMaxWidth().weight(1f)) {
@@ -154,63 +136,150 @@ fun RightInspectorPanel(
                     }
                 }
             }
+
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = (-13).dp)
+                    .width(26.dp)
+                    .height(72.dp)
+                    .then(dragHandle),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shadowElevation = 4.dp,
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                )
+            ) {
+                HandleGrip(
+                    expanded = true,
+                    onToggle = { onExpandedChange(false) }
+                )
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .then(dragHandle),
+                contentAlignment = Alignment.Center
+            ) {
+                HandleGrip(
+                    expanded = false,
+                    onToggle = { onExpandedChange(true) }
+                )
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HandleGrip(expanded: Boolean, onToggle: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize(),
+        ) {
+        Box(
+            modifier = Modifier.size(24.dp).clickable { onToggle() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (expanded) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
+                contentDescription = if (expanded) "Collapse inspector" else "Expand inspector",
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Surface(
+            modifier = Modifier.width(4.dp).height(36.dp),
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.outlineVariant
+        ) {}
+    }
+}
+
 @Composable
 private fun InspectorTabStrip(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit
 ) {
-    ScrollableTabRow(
-        selectedTabIndex = selectedTab,
-        modifier = Modifier.fillMaxWidth(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        edgePadding = 4.dp,
-        divider = {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val tabWidth = maxWidth / InspectorTabs.size
+        val labelFontSize = when {
+            tabWidth < 36.dp -> 8.5.sp
+            tabWidth < 44.dp -> 10.sp
+            else -> 11.sp
+        }
+        val iconSize = if (tabWidth < 40.dp) 18.dp else 20.dp
+
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly
+            ) {
+                InspectorTabs.forEachIndexed { index, spec ->
+                    val selected = index == selectedTab
+                    val tint = if (selected) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .clickable { onTabSelected(index) }
+                            .padding(top = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Icon(
+                            spec.icon,
+                            contentDescription = spec.title,
+                            tint = tint,
+                            modifier = Modifier.size(iconSize)
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            spec.title,
+                            color = tint,
+                            fontSize = labelFontSize,
+                            lineHeight = labelFontSize,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Row(Modifier.fillMaxWidth()) {
+                InspectorTabs.indices.forEach { index ->
+                    Box(
+                        modifier = Modifier.weight(1f).height(5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (index == selectedTab) {
+                            Box(
+                                Modifier
+                                    .width(22.dp)
+                                    .height(3.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        } else {
+                            Spacer(Modifier.height(3.dp))
+                        }
+                    }
+                }
+            }
+
             HorizontalDivider(
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
                 thickness = 1.dp
-            )
-        },
-        indicator = { tabPositions ->
-            if (selectedTab in tabPositions.indices) {
-                val indicatorModifier = with(TabRowDefaults) {
-                    Modifier.tabIndicatorOffset(tabPositions[selectedTab])
-                }.padding(horizontal = 8.dp).height(3.dp)
-                TabRowDefaults.Indicator(
-                    modifier = indicatorModifier,
-                    height = 3.dp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-        }
-    ) {
-        InspectorTabTitles.forEachIndexed { index, title ->
-            val selected = index == selectedTab
-            Tab(
-                selected = selected,
-                onClick = { onTabSelected(index) },
-                selectedContentColor = MaterialTheme.colorScheme.onSurface,
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .widthIn(min = 58.dp, max = 92.dp)
-                    .height(44.dp)
-                    .padding(horizontal = 2.dp),
-                text = {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                        ),
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
             )
         }
     }

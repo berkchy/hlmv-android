@@ -96,7 +96,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var panelExpanded by rememberSaveable { mutableStateOf(true) }
-    var panelWidthFraction by rememberSaveable { mutableFloatStateOf(0.42f) }
+    var panelWidthFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
     var pendingExport by remember { mutableIntStateOf(-1) }
     var cameraResetTick by remember { mutableIntStateOf(0) }
     val requestCameraReset: () -> Unit = { cameraResetTick++ }
@@ -334,14 +334,24 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
             val doc = state.document
             val contentMaxWidth = maxWidth
+            val panelTargetWidth = (contentMaxWidth * panelWidthFraction)
+                .coerceIn(contentMaxWidth * 0.38f, contentMaxWidth * 0.62f)
+            val viewportWidth = if (doc != null && panelExpanded) {
+                (contentMaxWidth - panelTargetWidth).coerceAtLeast(1.dp)
+            } else {
+                contentMaxWidth
+            }
             Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().weight(1f)) {
             Viewport(
                 vm = vm,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .width(viewportWidth)
+                    .fillMaxHeight(),
                 cameraResetRequest = cameraResetTick
             )
-            Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+            Column(Modifier.align(Alignment.TopStart).width(viewportWidth)) {
             if (state.loading) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
@@ -390,9 +400,6 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                 }
             }
             if (doc != null) {
-                val maxPanel = (contentMaxWidth * 0.92f).coerceAtLeast(1.dp)
-                val minPanel = 200.dp.coerceAtMost(maxPanel)
-                val panelTargetWidth = (contentMaxWidth * panelWidthFraction).coerceIn(minPanel, maxPanel)
                 RightInspectorPanel(
                     vm = vm,
                     tab = tab,
@@ -401,7 +408,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                     onExpandedChange = { panelExpanded = it },
                     panelWidth = panelTargetWidth,
                     onWidthChange = { width ->
-                        panelWidthFraction = (width / contentMaxWidth).coerceIn(0.2f, 0.92f)
+                        panelWidthFraction = (width / contentMaxWidth).coerceIn(0.38f, 0.62f)
                     },
                     maxWidth = contentMaxWidth,
                     onSave = saveMain,
