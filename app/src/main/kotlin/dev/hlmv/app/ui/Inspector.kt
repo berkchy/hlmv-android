@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +81,7 @@ private fun SequenceNavButton(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(30.dp),
         shape = androidx.compose.foundation.shape.CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(
@@ -90,7 +91,7 @@ private fun SequenceNavButton(
         enabled = enabled
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = description, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = description, modifier = Modifier.size(17.dp))
         }
     }
 }
@@ -178,7 +179,7 @@ fun AnimationsTab(vm: MdlViewModel) {
             Row(
                 Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
             ) {
                 SequenceNavButton(
                     enabled = sequenceIndex > 0,
@@ -188,10 +189,10 @@ fun AnimationsTab(vm: MdlViewModel) {
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Surface(
-                        modifier = Modifier.size(40.dp),
+                        modifier = Modifier.size(30.dp),
                         shape = androidx.compose.foundation.shape.CircleShape,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -199,7 +200,7 @@ fun AnimationsTab(vm: MdlViewModel) {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Text(
                                 "#$sequenceIndex",
-                                style = MaterialTheme.typography.labelMedium.copy(
+                                style = MaterialTheme.typography.labelSmall.copy(
                                     fontFeatureSettings = "tnum",
                                     fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                                 ),
@@ -210,8 +211,8 @@ fun AnimationsTab(vm: MdlViewModel) {
                         }
                     }
                     Text(
-                        "/ $seqCount",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        "/$seqCount",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         softWrap = false,
@@ -413,7 +414,7 @@ private fun InspectorCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
     ) {
         Column(
-            Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             SectionTitle(title, subtitle)
@@ -423,7 +424,7 @@ private fun InspectorCard(
 }
 
 @Composable
-private fun inspectorSpacing() = 12.dp
+private fun inspectorSpacing() = 10.dp
 
 @Composable
 private fun SliderRow(
@@ -470,7 +471,7 @@ fun BodyTab(vm: MdlViewModel) {
     val state = vm.state
     val model = state.document?.model ?: return
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         InspectorCard("Mesh hierarchy", "Choose active submodel per body part.") {
@@ -595,7 +596,7 @@ fun TexturesTab(vm: MdlViewModel, actions: TextureActions) {
     val index = state.selectedTexture.coerceIn(0, textures.lastIndex)
     val tex = textures[index]
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         InspectorCard("Texture preview", "Active texture slot and channel preview.") {
@@ -968,7 +969,7 @@ fun InfoTab(
     val model = doc.model
     val h = model.header
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 12.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         InspectorCard("Model diagnostics", "GoldSrc .mdl metadata and bounds.") {
@@ -1079,27 +1080,34 @@ fun InfoTab(
 @Composable
 private fun SectionTitle(text: String, subtitle: String? = null) {
     val titleStyle = MaterialTheme.typography.titleSmall
-    Column(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
-        Text(
-            text,
-            style = titleStyle.copy(
-                fontSize = titleStyle.fontSize * 2f,
-                lineHeight = titleStyle.lineHeight * 2f,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
-            ),
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (subtitle != null) {
-            Spacer(Modifier.height(4.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val scale = when {
+            maxWidth >= 230.dp -> 2f
+            maxWidth >= 185.dp -> 1.65f
+            else -> 1.4f
+        }
+        Column(Modifier.padding(top = 4.dp, bottom = 4.dp)) {
             Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text,
+                style = titleStyle.copy(
+                    fontSize = titleStyle.fontSize * scale,
+                    lineHeight = titleStyle.lineHeight * scale,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            if (subtitle != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

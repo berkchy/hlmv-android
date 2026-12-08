@@ -145,11 +145,11 @@ fun RightInspectorPanel(
                     .height(72.dp)
                     .then(dragHandle),
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                shadowElevation = 4.dp,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shadowElevation = 6.dp,
                 border = BorderStroke(
                     1.dp,
-                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.9f)
                 )
             ) {
                 HandleGrip(
@@ -162,7 +162,7 @@ fun RightInspectorPanel(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(RoundedCornerShape(topStart = 14.dp, bottomStart = 14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .then(dragHandle),
                 contentAlignment = Alignment.Center
             ) {
@@ -179,9 +179,9 @@ fun RightInspectorPanel(
 private fun HandleGrip(expanded: Boolean, onToggle: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxSize(),
-        ) {
+        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        modifier = Modifier.fillMaxSize()
+    ) {
         Box(
             modifier = Modifier.size(24.dp).clickable { onToggle() },
             contentAlignment = Alignment.Center
@@ -189,13 +189,14 @@ private fun HandleGrip(expanded: Boolean, onToggle: () -> Unit) {
             Icon(
                 if (expanded) Icons.Default.ChevronRight else Icons.Default.ChevronLeft,
                 contentDescription = if (expanded) "Collapse inspector" else "Expand inspector",
-                modifier = Modifier.size(16.dp)
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(18.dp)
             )
         }
         Surface(
-            modifier = Modifier.width(4.dp).height(36.dp),
+            modifier = Modifier.width(4.dp).height(34.dp),
             shape = RoundedCornerShape(50),
-            color = MaterialTheme.colorScheme.outlineVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         ) {}
     }
 }
@@ -208,6 +209,7 @@ private fun InspectorTabStrip(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val tabWidth = maxWidth / InspectorTabs.size
         val labelFontSize = when {
+            tabWidth < 32.dp -> 8.sp
             tabWidth < 36.dp -> 8.5.sp
             tabWidth < 44.dp -> 10.sp
             else -> 11.sp

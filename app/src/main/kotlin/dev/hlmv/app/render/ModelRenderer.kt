@@ -150,6 +150,7 @@ class ModelRenderer : GLSurfaceView.Renderer {
         width = max(1, w)
         height = max(1, h)
         aspect = width.toFloat() / height.toFloat()
+        camera.onAspectChanged(aspect)
         GLES30.glViewport(0, 0, width, height)
     }
 
@@ -159,6 +160,7 @@ class ModelRenderer : GLSurfaceView.Renderer {
                 width = w
                 height = h
                 aspect = width.toFloat() / height.toFloat()
+                camera.onAspectChanged(aspect)
             }
         }
         GLES30.glDisable(GLES30.GL_SCISSOR_TEST)

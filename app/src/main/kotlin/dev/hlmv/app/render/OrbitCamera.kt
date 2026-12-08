@@ -4,7 +4,9 @@ import dev.hlmv.core.math.Mat4
 import dev.hlmv.core.math.Vec3
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 class OrbitCamera {
     var yaw = 45f
@@ -17,6 +19,9 @@ class OrbitCamera {
     var gridStep = 16f
     var gridExtent = 1024f
     var gridY = 0f
+    var aspect = 1f
+    private var modelExtent = 256f
+    private var userZoomed = false
 
     fun reset(bounds: Array<Vec3>) {
         if (bounds.size < 2) {
@@ -28,6 +33,8 @@ class OrbitCamera {
             gridStep = 16f
             gridExtent = 1024f
             gridY = 0f
+            modelExtent = 256f
+            userZoomed = false
             return
         }
         val min = bounds[0]
@@ -37,7 +44,9 @@ class OrbitCamera {
         val cz = (min.z + maxB.z) * 0.5f
         target = Vec3(cx, cz, -cy)
         val extent = max(maxB.x - min.x, max(maxB.y - min.y, maxB.z - min.z))
-        distance = max(extent * 1.7f, 48f)
+        modelExtent = extent
+        userZoomed = false
+        distance = fitDistance(extent)
         minDistance = max(extent * 0.05f, 2f)
         maxDistance = max(extent * 30f, 4000f)
         worldExtent = max(extent, 1f)
@@ -46,6 +55,24 @@ class OrbitCamera {
         gridY = min.z - max(0.01f, worldExtent * 0.0005f)
         yaw = 35f
         pitch = 15f
+    }
+
+    fun onAspectChanged(newAspect: Float) {
+        if (newAspect <= 0f) return
+        val changed = kotlin.math.abs(newAspect - aspect) > 0.01f
+        aspect = newAspect
+        if (changed && !userZoomed) {
+            distance = fitDistance(modelExtent)
+        }
+    }
+
+    private fun fitDistance(extent: Float): Float {
+        val radius = extent * 0.8660254f
+        val verticalTan = 0.41421356f
+        val limitingTan = min(verticalTan, verticalTan * aspect.coerceAtLeast(0.05f))
+        val sinHalfAngle = limitingTan / sqrt(1f + limitingTan * limitingTan)
+        val fit = radius / sinHalfAngle * 1.08f
+        return max(fit, 48f)
     }
 
     fun eye(): Vec3 {
@@ -68,6 +95,7 @@ class OrbitCamera {
 
     fun zoom(scale: Float) {
         if (scale <= 0f) return
+        userZoomed = true
         distance = (distance / scale).coerceIn(minDistance, maxDistance)
     }
 

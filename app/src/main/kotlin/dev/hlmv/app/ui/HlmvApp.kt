@@ -296,7 +296,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                         Image(
                             painter = painterResource(id = R.drawable.ic_launcher_foreground),
                             contentDescription = null,
-                            contentScale = ContentScale.Crop,
+                            contentScale = ContentScale.Fit,
                             modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp))
                         )
                         Column(
