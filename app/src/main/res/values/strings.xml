@@ -35,11 +35,11 @@
     <string name="render_mode_exit_fullscreen">Exit fullscreen</string>
 
     <!-- Bottom sheet tabs -->
-    <string name="tab_overview">Overview</string>
-    <string name="tab_textures">Textures</string>
-    <string name="tab_bones">Bones</string>
     <string name="tab_anim">Anim</string>
-    <string name="tab_mesh">Mesh</string>
+    <string name="tab_body">Body</string>
+    <string name="tab_textures">Textures</string>
+    <string name="tab_rig">Rig</string>
+    <string name="tab_overview">Overview</string>
     <string name="sheet_expand">Expand panel</string>
     <string name="sheet_collapse">Collapse panel</string>
     <string name="sheet_drag_handle">Panel drag handle</string>
@@ -56,6 +56,8 @@
     <string name="toolchain_decompile_body">Exports the loaded model as a .qc script with reference .smd files and BMP textures, ready to recompile or edit.</string>
     <string name="toolchain_decompile_folder">Folder</string>
     <string name="toolchain_decompile_zip">ZIP archive</string>
+    <string name="toolchain_compile_sub">QC script to .mdl</string>
+    <string name="toolchain_decompile_sub">.mdl to QC, SMD and BMP</string>
     <string name="toolchain_no_model">Load a model first to decompile it.</string>
     <string name="toolchain_working">Working…</string>
 

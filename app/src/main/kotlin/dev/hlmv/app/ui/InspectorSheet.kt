@@ -17,11 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
 import androidx.compose.material.icons.filled.AccessibilityNew
-import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,13 +51,13 @@ private data class SheetTabSpec(
     val icon: ImageVector
 )
 
-/** Order matches the competitor's bottom sheet: Overview / Textures / Bones / Anim / Mesh. */
+/** Our own tab semantics and order: Anim / Body / Textures / Rig / Overview. */
 private val SheetTabs = listOf(
-    SheetTabSpec(R.string.tab_overview, Icons.Filled.Widgets),
-    SheetTabSpec(R.string.tab_textures, Icons.Filled.Palette),
-    SheetTabSpec(R.string.tab_bones, Icons.Filled.AccessibilityNew),
     SheetTabSpec(R.string.tab_anim, Icons.AutoMirrored.Filled.DirectionsRun),
-    SheetTabSpec(R.string.tab_mesh, Icons.Filled.Category)
+    SheetTabSpec(R.string.tab_body, Icons.Filled.Person),
+    SheetTabSpec(R.string.tab_textures, Icons.Filled.Palette),
+    SheetTabSpec(R.string.tab_rig, Icons.Filled.AccessibilityNew),
+    SheetTabSpec(R.string.tab_overview, Icons.Filled.Info)
 )
 
 /**

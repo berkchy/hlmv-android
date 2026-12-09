@@ -100,7 +100,7 @@ class ModelRenderer : GLSurfaceView.Renderer {
     private var lineVao = 0
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        GLES30.glClearColor(0.043f, 0.055f, 0.078f, 1f)
+        GLES30.glClearColor(0.078f, 0.070f, 0.063f, 1f)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glDepthFunc(GLES30.GL_LEQUAL)
         GLES30.glClearDepthf(1.0f)

@@ -87,7 +87,7 @@ fun Viewport(
         glView.requestRender()
     }
 
-    Box(modifier = modifier.background(Color(0xFF0B0E14))) {
+    Box(modifier = modifier.background(Color(0xFF141210))) {
         AndroidView(
             factory = { glView },
             modifier = Modifier.fillMaxSize(),

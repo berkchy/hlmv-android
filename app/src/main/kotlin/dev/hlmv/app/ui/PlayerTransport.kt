@@ -1,6 +1,8 @@
 package dev.hlmv.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -69,6 +71,7 @@ fun TransportBar(vm: MdlViewModel) {
     ) {
         FilledIconButton(
             onClick = { vm.togglePlay() },
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.size(52.dp)
         ) {
             Icon(
@@ -80,8 +83,9 @@ fun TransportBar(vm: MdlViewModel) {
 
         Box(Modifier.weight(1f)) {
             Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -106,7 +110,7 @@ fun TransportBar(vm: MdlViewModel) {
                             model.sequences.size
                         ),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Icon(
                         imageVector = Icons.Filled.ArrowDropDown,

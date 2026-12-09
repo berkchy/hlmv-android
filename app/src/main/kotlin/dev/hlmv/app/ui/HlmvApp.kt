@@ -39,7 +39,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -343,7 +343,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                         Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(top = 8.dp)
+                            .padding(top = 64.dp)
                     ) {
                         if (state.loading) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -378,8 +378,8 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                             fullscreen = fullscreen,
                             onToggleFullscreen = { fullscreen = !fullscreen },
                             modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .padding(end = 16.dp, bottom = bottomChrome + 12.dp)
+                                .align(Alignment.TopStart)
+                                .padding(start = 16.dp, top = 12.dp)
                         )
                     }
 
@@ -388,7 +388,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .fillMaxWidth(),
-                            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             shadowElevation = 8.dp
                         ) {
@@ -409,14 +409,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                                     maxContentHeight = sheetContentMax
                                 ) { selectedTab ->
                                     when (selectedTab) {
-                                        0 -> InfoTab(
-                                            vm,
-                                            onSave = saveMain,
-                                            onSaveTextures = saveTextures,
-                                            onDecompileFolder = onDecompileFolder,
-                                            onDecompileZip = onDecompileZip
-                                        )
-                                        1 -> TexturesTab(
+                                        0 -> AnimationsTab(vm)
+                                        1 -> BodyTab(vm)
+                                        2 -> TexturesTab(
                                             vm,
                                             TextureActions(
                                                 openTextures = { openTextureLauncher.launch(arrayOf("*/*")) },
@@ -430,9 +425,14 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                                                 replacePng = { replaceTextureLauncher.launch(arrayOf("image/*")) }
                                             )
                                         )
-                                        2 -> RigTab(vm)
-                                        3 -> AnimationsTab(vm)
-                                        else -> BodyTab(vm)
+                                        3 -> RigTab(vm)
+                                        else -> InfoTab(
+                                            vm,
+                                            onSave = saveMain,
+                                            onSaveTextures = saveTextures,
+                                            onDecompileFolder = onDecompileFolder,
+                                            onDecompileZip = onDecompileZip
+                                        )
                                     }
                                 }
                             }
@@ -528,7 +528,7 @@ private fun HlmvTopBar(
             }
             IconButton(onClick = onToolchain) {
                 Icon(
-                    Icons.Filled.Tune,
+                    Icons.Filled.Build,
                     contentDescription = stringResource(R.string.action_toolchain)
                 )
             }
