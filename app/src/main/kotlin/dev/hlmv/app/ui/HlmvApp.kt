@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -95,6 +96,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showToolchain by rememberSaveable { mutableStateOf(false) }
+    var showUpdates by rememberSaveable { mutableStateOf(false) }
     var fullscreen by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableIntStateOf(-1) }
     var cameraResetTick by remember { mutableIntStateOf(0) }
@@ -281,7 +283,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val onCompileQc = { compileSourceLauncher.launch(null) }
 
     Box(Modifier.fillMaxSize()) {
-        if (showToolchain) {
+        if (showUpdates) {
+            UpdateScreen(onBack = { showUpdates = false })
+        } else if (showToolchain) {
             ToolchainScreen(
                 state = state,
                 onBack = { showToolchain = false },
@@ -299,6 +303,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                             onOpen = openModel,
                             onSave = saveMain,
                             onToolchain = { showToolchain = true },
+                            onUpdates = { showUpdates = true },
                             onResetView = requestCameraReset,
                             onSaveTextures = if (state.textureDocument != null) saveTextures else null
                         )
@@ -480,6 +485,7 @@ private fun HlmvTopBar(
     onOpen: () -> Unit,
     onSave: () -> Unit,
     onToolchain: () -> Unit,
+    onUpdates: () -> Unit,
     onResetView: () -> Unit,
     onSaveTextures: (() -> Unit)?
 ) {
@@ -556,6 +562,16 @@ private fun HlmvTopBar(
                         enabled = doc != null,
                         onClick = {
                             onResetView()
+                            menuOpen = false
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.update_title)) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(20.dp))
+                        },
+                        onClick = {
+                            onUpdates()
                             menuOpen = false
                         }
                     )

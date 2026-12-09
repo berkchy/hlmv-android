@@ -70,6 +70,27 @@
     <string name="compile_dialog_done_state">Done</string>
     <string name="compile_dialog_dismiss">Done</string>
 
+    <!-- Update checker -->
+    <string name="update_title">Check for updates</string>
+    <string name="update_your_version">Your version</string>
+    <string name="update_latest_release">Latest release</string>
+    <string name="update_up_to_date">Up to date</string>
+    <string name="update_available">Newer build available</string>
+    <string name="update_published_format">Published %1$s</string>
+    <string name="update_apk_size_format">APK size: %1$s</string>
+    <string name="update_download_apk">Download APK</string>
+    <string name="update_all_releases">All releases</string>
+    <string name="update_repository">Repository</string>
+    <string name="update_release_notes">Release notes</string>
+    <string name="update_recent_commits">Recent commits</string>
+    <string name="update_loading">Contacting GitHub…</string>
+    <string name="update_error_format">Could not load update info: %1$s</string>
+    <string name="update_retry">Retry</string>
+    <string name="update_prerelease">Pre-release</string>
+    <string name="update_unknown_author">Unknown</string>
+    <string name="update_back">Back</string>
+    <string name="update_refresh">Refresh</string>
+
     <!-- Inspector common -->
     <string name="insp_channel_pos_x">Pos X</string>
     <string name="insp_channel_pos_y">Pos Y</string>
