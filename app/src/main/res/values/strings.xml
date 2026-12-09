@@ -66,4 +66,142 @@
     <string name="compile_dialog_running">Running</string>
     <string name="compile_dialog_done_state">Done</string>
     <string name="compile_dialog_dismiss">Done</string>
+
+    <!-- Inspector common -->
+    <string name="insp_channel_pos_x">Pos X</string>
+    <string name="insp_channel_pos_y">Pos Y</string>
+    <string name="insp_channel_pos_z">Pos Z</string>
+    <string name="insp_channel_rot_x">Rot X</string>
+    <string name="insp_channel_rot_y">Rot Y</string>
+    <string name="insp_channel_rot_z">Rot Z</string>
+    <string name="insp_unnamed">&lt;unnamed&gt;</string>
+
+    <!-- Inspector: Animations -->
+    <string name="insp_anim_no_sequences">This model has no sequences.</string>
+    <string name="insp_anim_sequence_title">Sequence</string>
+    <string name="insp_anim_sequence_subtitle">Choose the GoldSrc animation and playback order.</string>
+    <string name="insp_anim_previous_sequence">Previous sequence</string>
+    <string name="insp_anim_next_sequence">Next sequence</string>
+    <string name="insp_playback_title">Playback</string>
+    <string name="insp_playback_subtitle">Root motion handling for this sequence.</string>
+    <string name="insp_lock_root_motion">Lock root motion</string>
+    <string name="insp_blends_title">Blends</string>
+    <string name="insp_blends_subtitle">Blend between GoldSrc animation variants.</string>
+    <string name="insp_blend_0">Blend 0</string>
+    <string name="insp_blend_1">Blend 1</string>
+    <string name="insp_seqinfo_title">Sequence Info</string>
+    <string name="insp_seqinfo_subtitle">GoldSrc sequence metadata and bounds.</string>
+    <string name="insp_seqinfo_label">Label</string>
+    <string name="insp_seqinfo_activity">Activity</string>
+    <string name="insp_seqinfo_blends">Blends</string>
+    <string name="insp_seqinfo_motion">Motion</string>
+    <string name="insp_seqinfo_group">Group</string>
+    <string name="insp_seqinfo_bounds">Bounds</string>
+    <string name="insp_events_title">Events at this frame</string>
+    <string name="insp_events_subtitle">GoldSrc events near the current frame.</string>
+    <string name="insp_events_none_sequence">No events in this sequence.</string>
+    <string name="insp_events_none_here_format">No events here (%1$d total).</string>
+
+    <!-- Inspector: Body -->
+    <string name="insp_body_title">Mesh hierarchy</string>
+    <string name="insp_body_subtitle">Choose active submodel per body part.</string>
+    <string name="insp_body_empty">This model has no body parts.</string>
+    <string name="insp_body_bodypart_fallback">bodypart %1$d</string>
+    <string name="insp_skin_title">Skin family</string>
+    <string name="insp_skin_subtitle">Switch skin family without changing geometry.</string>
+    <string name="insp_body_value_label">Body value</string>
+    <string name="insp_skin_refs_label">Skin refs</string>
+    <string name="insp_skin_refs_value_format">%1$d (%2$d per family)</string>
+    <string name="insp_active_title">Active submodels</string>
+    <string name="insp_active_subtitle">Active submodel per body part.</string>
+
+    <!-- Inspector: Textures -->
+    <string name="insp_tex_preview_title">Texture preview</string>
+    <string name="insp_tex_none_subtitle">This model has no embedded texture.</string>
+    <string name="insp_tex_none_body">Load companion T.mdl textures to render and inspect this GoldSrc .mdl.</string>
+    <string name="insp_tex_load_tmdl">Load T.mdl</string>
+    <string name="insp_tex_preview_subtitle">Active texture slot and channel preview.</string>
+    <string name="insp_tex_flags_title">Surface flags</string>
+    <string name="insp_tex_flags_subtitle">GoldSrc texture rendering flags.</string>
+    <string name="insp_flag_masked">Masked (index 255 transparent)</string>
+    <string name="insp_flag_fullbright">Fullbright</string>
+    <string name="insp_flag_chrome">Chrome</string>
+    <string name="insp_flag_additive">Additive</string>
+    <string name="insp_flag_alpha">Alpha</string>
+    <string name="insp_flag_no_mips">No mips</string>
+    <string name="insp_flag_flatshade">Flatshade</string>
+    <string name="insp_tex_image_title">Image</string>
+    <string name="insp_tex_image_subtitle">Replacement images are scaled and re-quantized.</string>
+    <string name="insp_tex_export_png">Export PNG</string>
+    <string name="insp_tex_replace_image">Replace image</string>
+    <string name="insp_tex_files_title">Files</string>
+    <string name="insp_tex_files_subtitle">GoldSrc texture file actions.</string>
+    <string name="insp_tex_save_tmdl">Save T.mdl</string>
+    <string name="insp_tex_no_internal">Main model has no internal textures. Load its companion T.mdl to render it.</string>
+
+    <!-- Inspector: Rig -->
+    <string name="insp_rig_view_title">Viewport &amp; render</string>
+    <string name="insp_rig_view_subtitle">Render mode and camera parameters.</string>
+    <string name="insp_rig_viewmodel">Viewmodel / first-person</string>
+    <string name="insp_rig_fov">FOV</string>
+    <string name="insp_rig_reset">Reset</string>
+    <string name="insp_rig_offset_right">Right</string>
+    <string name="insp_rig_offset_up">Up</string>
+    <string name="insp_rig_offset_forward">Forward</string>
+    <string name="insp_rig_skeleton_title">Skeleton tools</string>
+    <string name="insp_rig_skeleton_subtitle">Visual overlays and rig editing.</string>
+    <string name="insp_rig_skeleton">Skeleton</string>
+    <string name="insp_rig_hitboxes">Hitboxes</string>
+    <string name="insp_rig_attachments">Attachments</string>
+    <string name="insp_rig_grid">Grid</string>
+    <string name="insp_rig_bones_title_format">Bones (%1$d)</string>
+    <string name="insp_rig_bones_subtitle">Editable GoldSrc bone transforms.</string>
+    <string name="insp_rig_bone_unnamed">&lt;bone&gt;</string>
+    <string name="insp_rig_hide">hide</string>
+    <string name="insp_rig_edit">edit</string>
+    <string name="insp_rig_reset_bone">Reset bone</string>
+    <string name="insp_rig_hitboxes_title_format">Hitboxes (%1$d)</string>
+    <string name="insp_rig_hitboxes_subtitle">GoldSrc hitbox bone and group assignments.</string>
+    <string name="insp_rig_hitbox_format">Hitbox %1$d</string>
+    <string name="insp_rig_bone_format">Bone %1$d</string>
+    <string name="insp_rig_group_format">Group %1$d</string>
+    <string name="insp_rig_attachments_title_format">Attachments (%1$d)</string>
+    <string name="insp_rig_attachments_subtitle">GoldSrc attachment bone assignments.</string>
+
+    <!-- Inspector: Overview -->
+    <string name="insp_info_diag_title">Model diagnostics</string>
+    <string name="insp_info_diag_subtitle">GoldSrc .mdl metadata and bounds.</string>
+    <string name="insp_info_name">Name</string>
+    <string name="insp_info_file">File</string>
+    <string name="insp_info_modified_suffix">  (modified)</string>
+    <string name="insp_info_version">Version</string>
+    <string name="insp_info_flags">Flags</string>
+    <string name="insp_info_length">Length</string>
+    <string name="insp_info_length_value_format">%1$d bytes</string>
+    <string name="insp_info_eye">Eye</string>
+    <string name="insp_info_bounds">Bounds</string>
+    <string name="insp_info_contents_title">Contents</string>
+    <string name="insp_info_contents_subtitle">Mesh, rig, sequence, and texture counts.</string>
+    <string name="insp_info_bones">Bones</string>
+    <string name="insp_info_bone_controllers">Bone controllers</string>
+    <string name="insp_info_hitboxes">Hitboxes</string>
+    <string name="insp_info_attachments">Attachments</string>
+    <string name="insp_info_sequences">Sequences</string>
+    <string name="insp_info_sequence_groups">Sequence groups</string>
+    <string name="insp_info_skin_families">Skin families</string>
+    <string name="insp_info_body_parts">Body parts</string>
+    <string name="insp_info_triangles">Triangles</string>
+    <string name="insp_info_vertices">Vertices</string>
+    <string name="insp_info_textures">Textures</string>
+    <string name="insp_info_validation_title">Validation</string>
+    <string name="insp_info_validation_subtitle">Structural checks for this GoldSrc model.</string>
+    <string name="insp_info_no_problems">No structural problems detected.</string>
+    <string name="insp_info_export_title">Export</string>
+    <string name="insp_info_export_subtitle">Save GoldSrc .mdl, companion T.mdl, or decompiled sources.</string>
+    <string name="insp_info_decompile">Decompile (.qc / .smd)</string>
+    <string name="insp_info_export_folder">Export to folder</string>
+    <string name="insp_info_save_mdl">Save / Export .mdl</string>
+    <string name="insp_info_save_tmdl">Save T.mdl</string>
+    <string name="insp_info_edits_note">Edits are written in place: bone values and scales, hitbox bounds, attachment origins, texture flags and same-size texture data. Topology changes are not supported.</string>
+    <string name="insp_info_external_textures_format">External textures: %1$s</string>
 </resources>
