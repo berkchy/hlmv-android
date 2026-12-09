@@ -9,8 +9,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 class OrbitCamera {
-    var yaw = 45f
-    var pitch = 18f
+    var yaw = 160f
+    var pitch = 12f
     var distance = 220f
     var target = Vec3(0f, 40f, 0f)
     var minDistance = 4f
@@ -21,12 +21,13 @@ class OrbitCamera {
     var gridY = 0f
     var aspect = 1f
     private var modelExtent = 256f
+    private var modelSize = Vec3(256f, 256f, 256f)
     private var userZoomed = false
 
     fun reset(bounds: Array<Vec3>) {
         if (bounds.size < 2) {
-            yaw = 45f
-            pitch = 18f
+            yaw = 160f
+            pitch = 12f
             distance = 220f
             target = Vec3(0f, 40f, 0f)
             worldExtent = 256f
@@ -34,6 +35,7 @@ class OrbitCamera {
             gridExtent = 1024f
             gridY = 0f
             modelExtent = 256f
+            modelSize = Vec3(256f, 256f, 256f)
             userZoomed = false
             return
         }
@@ -43,18 +45,22 @@ class OrbitCamera {
         val cy = (min.y + maxB.y) * 0.5f
         val cz = (min.z + maxB.z) * 0.5f
         target = Vec3(cx, cz, -cy)
-        val extent = max(maxB.x - min.x, max(maxB.y - min.y, maxB.z - min.z))
+        val size = Vec3(maxB.x - min.x, maxB.y - min.y, maxB.z - min.z)
+        modelSize = size
+        val extent = max(size.x, max(size.y, size.z))
         modelExtent = extent
         userZoomed = false
-        distance = fitDistance(extent)
+        distance = fitDistance(size)
         minDistance = max(extent * 0.05f, 2f)
         maxDistance = max(extent * 30f, 4000f)
         worldExtent = max(extent, 1f)
         gridStep = (worldExtent / 16f).coerceAtLeast(0.25f)
         gridExtent = max(max(worldExtent * 4f, distance * 4f), 64f)
         gridY = min.z - max(0.01f, worldExtent * 0.0005f)
-        yaw = 35f
-        pitch = 15f
+        // Front three-quarter default: GoldSrc models face +Y, which the basis
+        // transform maps to GL -Z, so the camera starts in the (-Z) hemisphere.
+        yaw = 160f
+        pitch = 12f
     }
 
     fun onAspectChanged(newAspect: Float) {
@@ -62,17 +68,24 @@ class OrbitCamera {
         val changed = kotlin.math.abs(newAspect - aspect) > 0.01f
         aspect = newAspect
         if (changed && !userZoomed) {
-            distance = fitDistance(modelExtent)
+            distance = fitDistance(modelSize)
         }
     }
 
-    private fun fitDistance(extent: Float): Float {
-        val radius = extent * 0.8660254f
-        val verticalTan = 0.41421356f
-        val limitingTan = min(verticalTan, verticalTan * aspect.coerceAtLeast(0.05f))
-        val sinHalfAngle = limitingTan / sqrt(1f + limitingTan * limitingTan)
-        val fit = radius / sinHalfAngle * 1.08f
-        return max(fit, 48f)
+    /**
+     * Distance that frames the model in the viewport rect: fits the model's height
+     * (GoldSrc Z size, GL up) against the vertical FOV and its footprint against the
+     * aspect-corrected horizontal FOV, with a small margin. The old bounding-sphere
+     * formula placed the camera roughly 2.4x the largest dimension away, which made
+     * upright characters look tiny.
+     */
+    private fun fitDistance(size: Vec3): Float {
+        val fovTan = 0.41421356f
+        val upSize = size.z.coerceAtLeast(1f)
+        val flatSize = max(size.x, size.y).coerceAtLeast(1f)
+        val distForHeight = (upSize * 0.5f) / fovTan
+        val distForWidth = (flatSize * 0.5f) / (fovTan * aspect.coerceAtLeast(0.05f))
+        return max(distForHeight, distForWidth) * 1.18f
     }
 
     fun eye(): Vec3 {
