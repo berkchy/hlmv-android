@@ -90,6 +90,9 @@
     <string name="update_unknown_author">Unknown</string>
     <string name="update_back">Back</string>
     <string name="update_refresh">Refresh</string>
+    <string name="update_downloading_format">Downloading… %1$d%%</string>
+    <string name="update_downloaded">Downloaded to Downloads — tap the system notification to install</string>
+    <string name="update_download_failed">Download failed</string>
 
     <!-- Inspector common -->
     <string name="insp_channel_pos_x">Pos X</string>

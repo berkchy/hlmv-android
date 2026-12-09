@@ -1,11 +1,15 @@
 package dev.hlmv.app.ui
 
+import android.app.DownloadManager
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +22,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
@@ -30,21 +35,23 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -52,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -61,8 +69,10 @@ import androidx.compose.ui.unit.dp
 import dev.hlmv.app.R
 import dev.hlmv.app.util.CommitInfo
 import dev.hlmv.app.util.GitHubUpdates
+import dev.hlmv.app.util.ReleaseInfo
 import dev.hlmv.app.util.UpdateData
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.net.URL
 import java.time.Instant
@@ -79,6 +89,12 @@ fun UpdateScreen(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var data by remember { mutableStateOf<UpdateData?>(null) }
+    var selectedReleaseIndex by remember { mutableIntStateOf(0) }
+
+    var downloadId by remember { mutableLongStateOf(-1L) }
+    var downloadPercent by remember { mutableStateOf<Int?>(null) }
+    var downloadFinished by remember { mutableStateOf(false) }
+    var downloadFailed by remember { mutableStateOf(false) }
 
     val packageInfo = remember {
         context.packageManager.getPackageInfo(context.packageName, 0)
@@ -94,9 +110,51 @@ fun UpdateScreen(onBack: () -> Unit) {
         loading = true
         error = null
         runCatching { withContext(Dispatchers.IO) { GitHubUpdates.fetch() } }
-            .onSuccess { data = it }
+            .onSuccess {
+                data = it
+                selectedReleaseIndex = 0
+            }
             .onFailure { error = it.message ?: it::class.java.simpleName }
         loading = false
+    }
+
+    LaunchedEffect(downloadId) {
+        val id = downloadId
+        if (id <= 0L) return@LaunchedEffect
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        while (true) {
+            val query = DownloadManager.Query().setFilterById(id)
+            val cursor = manager.query(query)
+            var status = -1
+            var downloaded = 0L
+            var total = -1L
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    downloaded = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                }
+            }
+            when (status) {
+                DownloadManager.STATUS_SUCCESSFUL -> {
+                    downloadPercent = 100
+                    downloadFinished = true
+                    break
+                }
+                DownloadManager.STATUS_FAILED -> {
+                    downloadFailed = true
+                    break
+                }
+                else -> {
+                    downloadPercent = if (total > 0) {
+                        ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                    } else {
+                        null
+                    }
+                }
+            }
+            delay(400)
+        }
     }
 
     fun openUrl(url: String) {
@@ -104,6 +162,23 @@ fun UpdateScreen(onBack: () -> Unit) {
         runCatching {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         }
+    }
+
+    fun startDownload(release: ReleaseInfo) {
+        val url = release.apkDownloadUrl ?: return
+        val fileName = release.apkName ?: "hlmv-release.apk"
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        val request = DownloadManager.Request(Uri.parse(url)).apply {
+            setTitle(fileName)
+            setDescription(release.tagName)
+            setMimeType("application/vnd.android.package-archive")
+            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+        }
+        downloadFinished = false
+        downloadFailed = false
+        downloadPercent = 0
+        downloadId = manager.enqueue(request)
     }
 
     Scaffold(
@@ -176,7 +251,7 @@ fun UpdateScreen(onBack: () -> Unit) {
             }
             data != null -> {
                 val updateData = data!!
-                val release = updateData.release
+                val release = updateData.releases.getOrNull(selectedReleaseIndex) ?: updateData.release
                 val newerAvailable = release.publishedAtMs > 0 &&
                     release.publishedAtMs > packageInfo.lastUpdateTime
                 LazyColumn(
@@ -292,50 +367,183 @@ fun UpdateScreen(onBack: () -> Unit) {
                                         }
                                     }
                                     if (release.apkSizeBytes > 0) {
-                                        Text(
-                                            stringResource(
-                                                R.string.update_apk_size_format,
-                                                formatBytes(release.apkSizeBytes)
-                                            ),
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontFeatureSettings = "tnum"
-                                            ),
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                                        ) {
+                                            Text(
+                                                text = formatBytes(release.apkSizeBytes),
+                                                style = MaterialTheme.typography.labelMedium.copy(
+                                                    fontFeatureSettings = "tnum"
+                                                ),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                            )
+                                        }
                                     }
                                 }
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Button(
-                                        onClick = { release.apkDownloadUrl?.let { openUrl(it) } },
-                                        enabled = !release.apkDownloadUrl.isNullOrBlank(),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(52.dp),
-                                        shape = MaterialTheme.shapes.large
+                                    val downloading = downloadId > 0 && !downloadFinished && !downloadFailed
+                                    FilledIconButton(
+                                        onClick = { startDownload(release) },
+                                        enabled = !release.apkDownloadUrl.isNullOrBlank() && !downloading,
+                                        shape = RoundedCornerShape(14.dp),
+                                        modifier = Modifier.size(52.dp)
                                     ) {
-                                        Icon(Icons.Filled.Download, contentDescription = null)
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(R.string.update_download_apk))
+                                        if (downloading) {
+                                            CircularProgressIndicator(
+                                                modifier = Modifier.size(22.dp),
+                                                strokeWidth = 2.dp,
+                                                color = MaterialTheme.colorScheme.onPrimary
+                                            )
+                                        } else {
+                                            Icon(
+                                                Icons.Filled.Download,
+                                                contentDescription = stringResource(R.string.update_download_apk)
+                                            )
+                                        }
                                     }
                                     OutlinedButton(
-                                        onClick = { openUrl(GitHubUpdates.releasesUrl()) },
+                                        onClick = { openUrl(GitHubUpdates.repositoryUrl()) },
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(52.dp),
                                         shape = MaterialTheme.shapes.large
                                     ) {
-                                        Text(stringResource(R.string.update_all_releases))
+                                        Text(stringResource(R.string.update_repository))
                                     }
                                 }
-                                TextButton(
-                                    onClick = { openUrl(GitHubUpdates.repositoryUrl()) },
-                                    modifier = Modifier.align(Alignment.CenterHorizontally)
-                                ) {
-                                    Text(stringResource(R.string.update_repository))
+
+                                if (downloadId > 0) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        if (!downloadFinished && !downloadFailed) {
+                                            LinearProgressIndicator(
+                                                progress = { (downloadPercent ?: 0) / 100f },
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                        Text(
+                                            when {
+                                                downloadFailed -> stringResource(R.string.update_download_failed)
+                                                downloadFinished -> stringResource(R.string.update_downloaded)
+                                                else -> stringResource(
+                                                    R.string.update_downloading_format,
+                                                    downloadPercent ?: 0
+                                                )
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (downloadFailed) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Card(
+                            shape = MaterialTheme.shapes.large,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                            ),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                        ) {
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    stringResource(R.string.update_all_releases),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                updateData.releases.forEachIndexed { index, itemRelease ->
+                                    val selected = index == selectedReleaseIndex
+                                    Surface(
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = if (selected) {
+                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                                        } else {
+                                            Color.Transparent
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedReleaseIndex = index
+                                                downloadId = -1L
+                                                downloadPercent = null
+                                                downloadFinished = false
+                                                downloadFailed = false
+                                            }
+                                    ) {
+                                        Row(
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    itemRelease.tagName,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                val meta = buildString {
+                                                    if (itemRelease.publishedAtMs > 0) {
+                                                        append(formatDate(itemRelease.publishedAtMs))
+                                                    }
+                                                    if (itemRelease.apkSizeBytes > 0) {
+                                                        if (isNotEmpty()) append(" • ")
+                                                        append(formatBytes(itemRelease.apkSizeBytes))
+                                                    }
+                                                }
+                                                if (meta.isNotEmpty()) {
+                                                    Text(
+                                                        meta,
+                                                        style = MaterialTheme.typography.bodySmall.copy(
+                                                            fontFeatureSettings = "tnum"
+                                                        ),
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                            if (itemRelease.isPrerelease) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                                                ) {
+                                                    Text(
+                                                        stringResource(R.string.update_prerelease),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    )
+                                                }
+                                                Spacer(Modifier.width(8.dp))
+                                            }
+                                            if (selected) {
+                                                Icon(
+                                                    Icons.Filled.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -360,10 +568,9 @@ fun UpdateScreen(onBack: () -> Unit) {
                                         stringResource(R.string.update_release_notes),
                                         style = MaterialTheme.typography.titleMedium
                                     )
-                                    Text(
-                                        cleanMarkdown(release.body),
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    MarkdownBody(
+                                        markdown = release.body,
+                                        onOpenUrl = { openUrl(it) }
                                     )
                                 }
                             }
@@ -488,15 +695,3 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1_000 -> "%.0f KB".format(bytes / 1_000.0)
     else -> "$bytes B"
 }
-
-private fun cleanMarkdown(body: String): String =
-    body.lineSequence()
-        .joinToString("\n") { line ->
-            line.trim()
-                .removePrefix("######").removePrefix("#####").removePrefix("####")
-                .removePrefix("###").removePrefix("##").removePrefix("#")
-                .trim()
-                .replace("**", "")
-                .replace("`", "")
-        }
-        .trim()

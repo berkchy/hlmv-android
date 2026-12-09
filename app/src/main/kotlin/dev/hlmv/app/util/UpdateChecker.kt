@@ -32,6 +32,7 @@ data class CommitInfo(
 
 data class UpdateData(
     val release: ReleaseInfo,
+    val releases: List<ReleaseInfo>,
     val commits: List<CommitInfo>
 )
 
@@ -42,12 +43,12 @@ object GitHubUpdates {
 
     /** Blocking call — invoke from a background dispatcher. */
     fun fetch(): UpdateData {
-        val releases = JSONArray(getText("$API_BASE/releases?per_page=5"))
-        if (releases.length() == 0) throw IllegalStateException("No releases found")
-        val release = parseRelease(releases.getJSONObject(0))
+        val releasesJson = JSONArray(getText("$API_BASE/releases?per_page=10"))
+        if (releasesJson.length() == 0) throw IllegalStateException("No releases found")
+        val releases = (0 until releasesJson.length()).map { parseRelease(releasesJson.getJSONObject(it)) }
         val commitsJson = JSONArray(getText("$API_BASE/commits?per_page=15"))
         val commits = (0 until commitsJson.length()).map { parseCommit(commitsJson.getJSONObject(it)) }
-        return UpdateData(release, commits)
+        return UpdateData(releases.first(), releases, commits)
     }
 
     fun repositoryUrl(): String = "https://github.com/$REPO"

@@ -156,7 +156,10 @@ jobs:
       # APK + checksum + notları GitHub Release'ine ekler (artifact yok).
       - name: Create GitHub release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Prefer the owner's RELEASE_TOKEN (PAT) so releases are published
+          # under the repo owner's profile instead of github-actions[bot];
+          # falls back to the default GITHUB_TOKEN when the secret is absent.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           chmod +x scripts/create-github-release.sh
           bash scripts/create-github-release.sh
