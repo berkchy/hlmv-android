@@ -246,10 +246,17 @@ private fun MarkdownInlineText(
     val annotated = remember(text, linkColor, codeBackground) {
         buildMarkdownInline(text, linkColor, codeBackground)
     }
+    // ClickableText does not apply LocalContentColor like Text does, so resolve
+    // the color explicitly or unspecified styles render near-black on dark cards.
+    val contentColor = if (color == Color.Unspecified) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        color
+    }
     @Suppress("DEPRECATION")
     ClickableText(
         text = annotated,
-        style = if (color == Color.Unspecified) style else style.copy(color = color),
+        style = style.copy(color = contentColor),
         onClick = { offset ->
             annotated.getStringAnnotations("URL", offset, offset)
                 .firstOrNull()?.let { onOpenUrl(it.item) }
