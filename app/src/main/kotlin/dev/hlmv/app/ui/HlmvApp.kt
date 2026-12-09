@@ -361,9 +361,15 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                                         },
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
+                                    IconButton(onClick = openModel) {
+                                        Icon(Icons.Filled.FolderOpen, contentDescription = stringResource(R.string.action_open_model))
+                                    }
+                                    IconButton(onClick = saveMain) {
+                                        Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.action_save_model))
+                                    }
+                                    Spacer(Modifier.weight(1f))
                                     Box(
                                         Modifier
-                                            .padding(start = 8.dp)
                                             .width(36.dp)
                                             .height(4.dp)
                                             .background(
@@ -372,12 +378,6 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                                             )
                                     )
                                     Spacer(Modifier.weight(1f))
-                                    IconButton(onClick = openModel) {
-                                        Icon(Icons.Filled.FolderOpen, contentDescription = stringResource(R.string.action_open_model))
-                                    }
-                                    IconButton(onClick = saveMain) {
-                                        Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.action_save_model))
-                                    }
                                     IconButton(onClick = { showToolchain = true }) {
                                         Icon(Icons.Filled.Build, contentDescription = stringResource(R.string.action_toolchain))
                                     }
