@@ -216,14 +216,18 @@ class ModelRenderer : GLSurfaceView.Renderer {
 
     private fun currentEye(): Vec3 = if (viewmodelMode) viewmodelEye() else camera.eye()
 
+    // Offset semantics (Rig tab sliders): Right/Up shift the weapon on screen,
+    // Forward moves the camera along the barrel. The camera looks down the barrel
+    // (-Z in GL space, i.e. GoldSrc +Y after the basis transform) from behind and
+    // slightly left/above, so the weapon sits bottom-right like a FPS viewmodel.
     private fun viewmodelEye(): Vec3 {
         val o = viewmodelOffsets
-        return Vec3(o.z, o.y, o.x)
+        return Vec3(-o.x, -o.y, -o.z)
     }
 
     private fun viewmodelViewMatrix(): Mat4 {
         val eye = viewmodelEye()
-        return Mat4.lookAt(eye, eye + Vec3(100f, 0f, 0f), Vec3.UP)
+        return Mat4.lookAt(eye, eye + Vec3(0f, 0f, -100f), Vec3.UP)
     }
 
     private fun createUbo() {

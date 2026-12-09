@@ -42,6 +42,10 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
+private const val VIEWMODEL_DEFAULT_OFFSET_X = 6.5f
+private const val VIEWMODEL_DEFAULT_OFFSET_Y = -4.5f
+private const val VIEWMODEL_DEFAULT_OFFSET_Z = -9f
+
 data class HlmvUiState(
     val document: MdlDocument? = null,
     val textureDocument: MdlDocument? = null,
@@ -55,9 +59,9 @@ data class HlmvUiState(
     val mode: Int = 0,
     val viewmodelCamera: Boolean = false,
     val viewmodelFov: Float = 90f,
-    val viewmodelOffsetX: Float = 0f,
-    val viewmodelOffsetY: Float = 0f,
-    val viewmodelOffsetZ: Float = 0f,
+    val viewmodelOffsetX: Float = VIEWMODEL_DEFAULT_OFFSET_X,
+    val viewmodelOffsetY: Float = VIEWMODEL_DEFAULT_OFFSET_Y,
+    val viewmodelOffsetZ: Float = VIEWMODEL_DEFAULT_OFFSET_Z,
     val lockRootMotion: Boolean = false,
     val showBones: Boolean = false,
     val showHitboxes: Boolean = false,
@@ -130,9 +134,9 @@ class MdlViewModel : ViewModel() {
                         selectedTexture = 0,
                         viewmodelCamera = isViewmodel,
                         viewmodelFov = 90f,
-                        viewmodelOffsetX = 0f,
-                        viewmodelOffsetY = 0f,
-                        viewmodelOffsetZ = 0f,
+                        viewmodelOffsetX = VIEWMODEL_DEFAULT_OFFSET_X,
+                        viewmodelOffsetY = VIEWMODEL_DEFAULT_OFFSET_Y,
+                        viewmodelOffsetZ = VIEWMODEL_DEFAULT_OFFSET_Z,
                         lockRootMotion = false,
                         revision = state.revision + 1,
                         textureVersion = state.textureVersion + 1,
@@ -347,9 +351,9 @@ class MdlViewModel : ViewModel() {
     fun resetViewmodelCamera() {
         state = state.copy(
             viewmodelFov = 90f,
-            viewmodelOffsetX = 0f,
-            viewmodelOffsetY = 0f,
-            viewmodelOffsetZ = 0f
+            viewmodelOffsetX = VIEWMODEL_DEFAULT_OFFSET_X,
+            viewmodelOffsetY = VIEWMODEL_DEFAULT_OFFSET_Y,
+            viewmodelOffsetZ = VIEWMODEL_DEFAULT_OFFSET_Z
         )
     }
 
