@@ -16,6 +16,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,7 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Build
@@ -56,13 +56,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -86,6 +85,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.hlmv.app.MdlViewModel
 import dev.hlmv.app.R
 import kotlinx.coroutines.launch
+
+private val DeckActionsRowHeight = 48.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,6 +112,8 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val sheetScope = rememberCoroutineScope()
     var sheetExpanded by rememberSaveable { mutableStateOf(false) }
     val sheetAnim = remember { Animatable(if (sheetExpanded) 1f else 0f) }
+    var deckDragStartFraction by remember { mutableFloatStateOf(0f) }
+    var deckDragAccumulatedPx by remember { mutableFloatStateOf(0f) }
     fun animateSheetTo(target: Float) {
         sheetScope.launch {
             sheetAnim.animateTo(
@@ -247,19 +250,6 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
         } else {
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
-                topBar = {
-                    if (!fullscreen) {
-                        HlmvTopBar(
-                            vm = vm,
-                            onOpen = openModel,
-                            onSave = saveMain,
-                            onToolchain = { showToolchain = true },
-                            onUpdates = { showUpdates = true },
-                            onResetView = requestCameraReset,
-                            onSaveTextures = if (state.textureDocument != null) saveTextures else null
-                        )
-                    }
-                },
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 snackbarHost = { SnackbarHost(snackbar) }
@@ -276,7 +266,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                     } else {
                         TransportBarHeight +
                             (if (showScrubber) FrameScrubberHeight else 0.dp) +
-                            SheetHandleHeight + SheetTabBarHeight +
+                            DeckActionsRowHeight + SheetTabBarHeight +
                             sheetContentMax * sheetAnim.value + 12.dp
                     }
 
@@ -284,16 +274,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                         vm = vm,
                         modifier = Modifier.fillMaxSize(),
                         modelViewportBottom = bottomChrome,
+                        showOrientationGizmo = !fullscreen,
                         cameraResetRequest = cameraResetTick
                     )
-
-                    if (doc != null && !fullscreen) {
-                        OrientationGizmo(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(16.dp)
-                        )
-                    }
 
                     Column(
                         Modifier
@@ -354,13 +337,88 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                             )
                         ) {
                             Column(Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(DeckActionsRowHeight)
+                                        .padding(horizontal = 8.dp)
+                                        .pointerInput(sheetContentMax) {
+                                            detectVerticalDragGestures(
+                                                onDragStart = {
+                                                    deckDragStartFraction = sheetAnim.value
+                                                    deckDragAccumulatedPx = 0f
+                                                },
+                                                onVerticalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    deckDragAccumulatedPx -= dragAmount
+                                                    val rangePx = sheetContentMax.toPx().coerceAtLeast(1f)
+                                                    val fraction = (deckDragStartFraction + deckDragAccumulatedPx / rangePx).coerceIn(0f, 1f)
+                                                    sheetScope.launch { sheetAnim.snapTo(fraction) }
+                                                },
+                                                onDragEnd = { animateSheetTo(if (sheetAnim.value > 0.5f) 1f else 0f) },
+                                                onDragCancel = { animateSheetTo(if (sheetAnim.value > 0.5f) 1f else 0f) }
+                                            )
+                                        },
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .padding(start = 8.dp)
+                                            .width(36.dp)
+                                            .height(4.dp)
+                                            .background(
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                                                shape = RoundedCornerShape(50)
+                                            )
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    IconButton(onClick = openModel) {
+                                        Icon(Icons.Filled.FolderOpen, contentDescription = stringResource(R.string.action_open_model))
+                                    }
+                                    IconButton(onClick = saveMain) {
+                                        Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.action_save_model))
+                                    }
+                                    IconButton(onClick = { showToolchain = true }) {
+                                        Icon(Icons.Filled.Build, contentDescription = stringResource(R.string.action_toolchain))
+                                    }
+                                    var actionsMenuOpen by remember { mutableStateOf(false) }
+                                    Box {
+                                        IconButton(onClick = { actionsMenuOpen = true }) {
+                                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.action_more))
+                                        }
+                                        DropdownMenu(
+                                            expanded = actionsMenuOpen,
+                                            onDismissRequest = { actionsMenuOpen = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.update_title)) },
+                                                leadingIcon = {
+                                                    Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                },
+                                                onClick = {
+                                                    showUpdates = true
+                                                    actionsMenuOpen = false
+                                                }
+                                            )
+                                            if (state.textureDocument != null) {
+                                                DropdownMenuItem(
+                                                    text = { Text(stringResource(R.string.action_save_model)) },
+                                                    leadingIcon = {
+                                                        Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                    },
+                                                    onClick = {
+                                                        saveTextures()
+                                                        actionsMenuOpen = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                                 TransportBar(vm)
                                 if (showScrubber) FrameScrubber(vm)
                                 InspectorSheet(
                                     expandedFraction = sheetAnim.value,
-                                    onDragFraction = { fraction ->
-                                        sheetScope.launch { sheetAnim.snapTo(fraction) }
-                                    },
                                     onSnapRequest = { target -> animateSheetTo(target) },
                                     onToggleRequest = {
                                         animateSheetTo(if (sheetAnim.value > 0.5f) 0f else 1f)
@@ -429,123 +487,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HlmvTopBar(
-    vm: MdlViewModel,
-    onOpen: () -> Unit,
-    onSave: () -> Unit,
-    onToolchain: () -> Unit,
-    onUpdates: () -> Unit,
-    onResetView: () -> Unit,
-    onSaveTextures: (() -> Unit)?
-) {
-    val state = vm.state
-    val doc = state.document
-    var menuOpen by remember { mutableStateOf(false) }
 
-    TopAppBar(
-        title = {
-            Column {
-                Text(
-                    text = doc?.displayName ?: stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (doc != null) {
-                    Text(
-                        text = stringResource(
-                            R.string.model_stats_format,
-                            doc.model.triangleCount.toString(),
-                            doc.model.bones.size.toString()
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                } else {
-                    Text(
-                        text = stringResource(R.string.no_model_title),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
-                }
-            }
-        },
-        actions = {
-            IconButton(onClick = onOpen) {
-                Icon(
-                    Icons.Filled.FolderOpen,
-                    contentDescription = stringResource(R.string.action_open_model)
-                )
-            }
-            IconButton(onClick = onSave, enabled = doc != null) {
-                Icon(
-                    Icons.Filled.Save,
-                    contentDescription = stringResource(R.string.action_save_model)
-                )
-            }
-            IconButton(onClick = onToolchain) {
-                Icon(
-                    Icons.Filled.Build,
-                    contentDescription = stringResource(R.string.action_toolchain)
-                )
-            }
-            Box {
-                IconButton(onClick = { menuOpen = true }) {
-                    Icon(
-                        Icons.Filled.MoreVert,
-                        contentDescription = stringResource(R.string.action_more)
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuOpen,
-                    onDismissRequest = { menuOpen = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.action_reset_view)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
-                        },
-                        enabled = doc != null,
-                        onClick = {
-                            onResetView()
-                            menuOpen = false
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.update_title)) },
-                        leadingIcon = {
-                            Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(20.dp))
-                        },
-                        onClick = {
-                            onUpdates()
-                            menuOpen = false
-                        }
-                    )
-                    if (onSaveTextures != null) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.action_save_model)) },
-                            leadingIcon = {
-                                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(20.dp))
-                            },
-                            onClick = {
-                                onSaveTextures()
-                                menuOpen = false
-                            }
-                        )
-                    }
-                }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        )
-    )
-}
+
+
 
 @Composable
 private fun EmptyState(onOpen: () -> Unit, modifier: Modifier = Modifier) {

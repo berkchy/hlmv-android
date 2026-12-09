@@ -8,16 +8,22 @@ import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -34,6 +40,7 @@ fun Viewport(
     vm: MdlViewModel,
     modifier: Modifier = Modifier,
     modelViewportBottom: Dp = Dp.Unspecified,
+    showOrientationGizmo: Boolean = true,
     cameraResetRequest: Int = 0
 ) {
     val state = vm.state
@@ -93,6 +100,14 @@ fun Viewport(
             modifier = Modifier.fillMaxSize(),
             update = { it.requestLayout() }
         )
+        if (showOrientationGizmo && state.document != null) {
+            LiveOrientationGizmo(
+                camera = renderer.camera,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(16.dp)
+            )
+        }
     }
 
     LaunchedEffect(scene) {
@@ -173,6 +188,24 @@ private class RenderSurfaceView(context: Context, renderer: ModelRenderer) : GLS
             queueEvent { requestRender() }
         }
     }
+}
+
+/** Polls camera yaw/pitch per frame and redraws the gizmo in step with orbit input. */
+@Composable
+private fun LiveOrientationGizmo(camera: OrbitCamera, modifier: Modifier = Modifier) {
+    var angles by remember { mutableStateOf(camera.yaw to camera.pitch) }
+    LaunchedEffect(camera) {
+        while (true) {
+            withFrameNanos { }
+            val current = camera.yaw to camera.pitch
+            if (current != angles) angles = current
+        }
+    }
+    OrientationGizmo(
+        yawDegrees = angles.first,
+        pitchDegrees = angles.second,
+        modifier = modifier
+    )
 }
 
 data class RenderMode(val name: String, val mode: Int)

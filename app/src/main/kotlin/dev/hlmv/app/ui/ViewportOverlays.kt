@@ -40,30 +40,54 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.hlmv.app.MdlViewModel
 import dev.hlmv.app.R
+import dev.hlmv.core.math.Vec3
 
-/** Decorative axes gizmo shown in the viewport's top-right corner. */
+/**
+ * Live axes gizmo: world X (green), Y (blue) and Z (red) axes projected through the
+ * orbit camera basis for the given yaw/pitch, so it rotates with the camera.
+ * Axes pointing toward the viewer are drawn brighter than those pointing away.
+ */
 @Composable
-fun OrientationGizmo(modifier: Modifier = Modifier) {
+fun OrientationGizmo(yawDegrees: Float, pitchDegrees: Float, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.size(56.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
         shadowElevation = 4.dp
     ) {
-        Canvas(Modifier.fillMaxSize().padding(10.dp)) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-            val stroke = 2.5.dp.toPx()
-            // Y (up, blue), X (right, green), Z (down-left, red)
-            drawLine(Color(0xFF6FB1FF), Offset(cx, cy), Offset(cx, 2f), stroke, StrokeCap.Round)
-            drawLine(Color(0xFF7BD88A), Offset(cx, cy), Offset(size.width - 2f, cy), stroke, StrokeCap.Round)
-            drawLine(
-                Color(0xFFFF8A7A),
-                Offset(cx, cy),
-                Offset(cx - size.width * 0.22f, cy + size.height * 0.22f),
-                stroke,
-                StrokeCap.Round
+        Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+            val yr = Math.toRadians(yawDegrees.toDouble()).toFloat()
+            val pr = Math.toRadians(pitchDegrees.toDouble()).toFloat()
+            val eyeDir = Vec3(
+                kotlin.math.cos(pr) * kotlin.math.sin(yr),
+                kotlin.math.sin(pr),
+                kotlin.math.cos(pr) * kotlin.math.cos(yr)
             )
+            val forward = -eyeDir
+            val right = forward.cross(Vec3.UP).normalized()
+            val up = right.cross(forward)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.36f
+            val stroke = 2.5.dp.toPx()
+            val axes = listOf(
+                Vec3(1f, 0f, 0f) to Color(0xFF7BD88A),
+                Vec3(0f, 1f, 0f) to Color(0xFF6FB1FF),
+                Vec3(0f, 0f, 1f) to Color(0xFFFF8A7A)
+            )
+            axes.forEach { (axis, color) ->
+                val sx = axis.dot(right)
+                val sy = -axis.dot(up)
+                val towardCamera = axis.dot(eyeDir)
+                val alpha = (0.35f + 0.65f * ((towardCamera + 1f) / 2f)).coerceIn(0.35f, 1f)
+                drawLine(
+                    color = color.copy(alpha = alpha),
+                    start = center,
+                    end = Offset(center.x + sx * radius, center.y + sy * radius),
+                    strokeWidth = stroke,
+                    cap = StrokeCap.Round
+                )
+            }
+            drawCircle(Color.White.copy(alpha = 0.55f), radius = 2.dp.toPx(), center = center)
         }
     }
 }
