@@ -169,72 +169,23 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     ) { uri ->
         if (uri != null) vm.decompileToZip(resolver, uri)
     }
-    var pendingCompileSource by rememberSaveable { mutableStateOf<String?>(null) }
-    val runPendingCompile: () -> Unit = {
-        val pending = pendingCompileSource
+    var pendingCompileSource by remember { mutableStateOf<Uri?>(null) }
+    val compileOutputLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        val source = pendingCompileSource
         pendingCompileSource = null
-        if (pending != null) vm.compileQc(context, resolver, Uri.parse(pending))
-    }
-    val allFilesAccessLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
-            runPendingCompile()
-        } else {
-            pendingCompileSource = null
-            vm.notify("Storage permission denied; cannot write to hlmv/models")
-        }
-    }
-    val writeStorageLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            runPendingCompile()
-        } else {
-            pendingCompileSource = null
-            vm.notify("Storage permission denied; cannot write to hlmv/models")
-        }
-    }
-    val requestStorageAccess: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val appIntent = Intent(
-                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                Uri.parse("package:${context.packageName}")
-            )
-            try {
-                allFilesAccessLauncher.launch(appIntent)
-            } catch (_: Exception) {
-                allFilesAccessLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
-            }
-        } else {
-            writeStorageLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        }
-    }
-    val beginCompile: (Uri) -> Unit = { uri ->
-        if (hasStorageAccess(context)) {
-            vm.compileQc(context, resolver, uri)
-        } else {
-            pendingCompileSource = uri.toString()
-            requestStorageAccess()
+        if (uri != null && source != null) {
+            vm.compileQc(context, resolver, source, uri)
         }
     }
     val compileSourceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
     ) { uri ->
-        if (uri != null) beginCompile(uri)
-    }
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, pendingCompileSource) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME &&
-                pendingCompileSource != null &&
-                hasStorageAccess(context)
-            ) {
-                runPendingCompile()
-            }
+        if (uri != null) {
+            pendingCompileSource = uri
+            compileOutputLauncher.launch(null)
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val replaceTextureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -715,9 +666,3 @@ private fun CompileQcDialog(
     }
 }
 
-private fun hasStorageAccess(context: Context): Boolean =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        Environment.isExternalStorageManager()
-    } else {
-        context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-    }

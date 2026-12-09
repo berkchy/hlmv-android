@@ -15,7 +15,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.hlmv.app.render.Scene
 import dev.hlmv.app.util.Saf
-import dev.hlmv.app.util.SharedOutput
 import dev.hlmv.app.util.TextureImages
 import dev.hlmv.core.anim.AnimationEvaluator
 import dev.hlmv.core.compiler.BmpReader
@@ -567,11 +566,11 @@ class MdlViewModel : ViewModel() {
         }
     }
 
-    fun compileQc(context: Context, resolver: ContentResolver, sourceTreeUri: Uri) {
+    fun compileQc(context: Context, resolver: ContentResolver, sourceTreeUri: Uri, outputTreeUri: Uri) {
         viewModelScope.launch {
             state = state.copy(compiling = true, compileProgress = 0f, compileLogs = listOf("Starting QC compile"), compileMessage = null)
             try {
-                val (bytes, path) = withContext(Dispatchers.IO) { compileQcInternal(context, resolver, sourceTreeUri) }
+                val (bytes, path) = withContext(Dispatchers.IO) { compileQcInternal(context, resolver, sourceTreeUri, outputTreeUri) }
                 state = state.copy(
                     compiling = false,
                     compileProgress = 1f,
@@ -597,7 +596,7 @@ class MdlViewModel : ViewModel() {
         }
     }
 
-    private fun compileQcInternal(context: Context, resolver: ContentResolver, sourceTreeUri: Uri): Pair<ByteArray, String> {
+    private fun compileQcInternal(context: Context, resolver: ContentResolver, sourceTreeUri: Uri, outputTreeUri: Uri): Pair<ByteArray, String> {
         Saf.takeReadPermission(resolver, sourceTreeUri)
         val root = DocumentFile.fromTreeUri(context, sourceTreeUri) ?: error("Cannot open source folder")
         val qcDoc = findQc(root) ?: error("No .qc file in source folder")
@@ -653,10 +652,19 @@ class MdlViewModel : ViewModel() {
         )
         val base = qc.modelname.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
             .ifBlank { qcDoc.name?.substringBeforeLast('.')?.ifBlank { null } ?: "compiled" }
-        val outDir = SharedOutput.outputDirectory()
-        publishCompileLog(CompileLog("Target directory: ${outDir.absolutePath}", 0.96f))
-        val path = SharedOutput.writeMdl("$base.mdl", mdl)
-        publishCompileLog(CompileLog("Wrote $path (${mdl.size} bytes, exists=${java.io.File(path).exists()})", 0.99f))
+        val safeBase = base.replace(Regex("""[\\/:*?"<>|]"""), "_").ifBlank { "compiled" }
+        val fileName = "$safeBase.mdl"
+        Saf.takeWritePermission(resolver, outputTreeUri)
+        val outTree = DocumentFile.fromTreeUri(context, outputTreeUri)
+            ?: error("Cannot open output folder")
+        publishCompileLog(CompileLog("Target directory: ${outTree.name ?: outputTreeUri}", 0.96f))
+        val target = outTree.findFile(fileName)
+            ?: outTree.createFile("application/octet-stream", fileName)
+            ?: error("Cannot create $fileName in output folder")
+        resolver.openOutputStream(target.uri, "wt")?.use { it.write(mdl) }
+            ?: error("Cannot open output file $fileName")
+        val path = "${outTree.name ?: "output"}/$fileName"
+        publishCompileLog(CompileLog("Wrote $path (${mdl.size} bytes)", 0.99f))
         return mdl to path
     }
 

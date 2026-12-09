@@ -53,7 +53,7 @@
     <string name="toolchain_compile">Compile (QC)</string>
     <string name="toolchain_decompile">Decompile (MDL)</string>
     <string name="toolchain_compile_title">Compile QC script</string>
-    <string name="toolchain_compile_body">Pick the folder that contains your .qc file (with its .smd references and textures). The compiled .mdl is written to the shared hlmv/models folder on internal storage.</string>
+    <string name="toolchain_compile_body">Pick the folder that contains your .qc file (with its .smd references and textures), then choose where the compiled .mdl should be written.</string>
     <string name="toolchain_compile_action">Select folder and compile</string>
     <string name="toolchain_decompile_title">Decompile current model</string>
     <string name="toolchain_decompile_body">Exports the loaded model as a .qc script with reference .smd files and BMP textures, ready to recompile or edit.</string>
