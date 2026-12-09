@@ -34,6 +34,10 @@ class ModelRenderer : GLSurfaceView.Renderer {
     @Volatile
     var modelViewportWidthPx: (() -> Int)? = null
 
+    /** Height in px occupied by bottom chrome (transport + sheet), from the surface's bottom edge. */
+    @Volatile
+    var modelViewportBottomPx: (() -> Int)? = null
+
     private var meshProgram = 0
     private var lineProgram = 0
     private var gridProgram = 0
@@ -153,10 +157,17 @@ class ModelRenderer : GLSurfaceView.Renderer {
     override fun onSurfaceChanged(gl: GL10?, w: Int, h: Int) {
         width = max(1, w)
         height = max(1, h)
-        modelWidth = modelViewportWidthPx?.invoke()?.coerceIn(1, width) ?: width
-        aspect = modelWidth.toFloat() / height.toFloat()
-        camera.onAspectChanged(aspect)
+        updateViewportRect()
         GLES30.glViewport(0, 0, width, height)
+    }
+
+    private fun updateViewportRect() {
+        modelWidth = modelViewportWidthPx?.invoke()?.coerceIn(1, width) ?: width
+        val bottom = modelViewportBottomPx?.invoke()?.coerceIn(0, height - 1) ?: 0
+        val modelHeight = (height - bottom).coerceAtLeast(1)
+        aspect = modelWidth.toFloat() / modelHeight.toFloat()
+        camera.onAspectChanged(aspect)
+        GLES30.glViewport(0, bottom, modelWidth, modelHeight)
     }
 
     override fun onDrawFrame(gl: GL10?) {
@@ -175,10 +186,7 @@ class ModelRenderer : GLSurfaceView.Renderer {
         uploadBones(s)
         uploadOverlaysIfNeeded(s)
 
-        modelWidth = modelViewportWidthPx?.invoke()?.coerceIn(1, width) ?: width
-        aspect = modelWidth.toFloat() / height.toFloat()
-        camera.onAspectChanged(aspect)
-        GLES30.glViewport(0, 0, modelWidth, height)
+        updateViewportRect()
 
         val mvp = currentMvp()
         if (s.showGrid) drawGrid(mvp)

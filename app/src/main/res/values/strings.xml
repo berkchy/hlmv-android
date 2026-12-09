@@ -1,4 +1,67 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HLMV</string>
+
+    <!-- Top app bar -->
+    <string name="action_open_model">Open model</string>
+    <string name="action_save_model">Save model</string>
+    <string name="action_toolchain">Model toolchain</string>
+    <string name="action_more">More actions</string>
+    <string name="action_reset_view">Reset view</string>
+    <string name="model_stats_format">%1$s tris • %2$s bones</string>
+    <string name="no_model_title">No model loaded</string>
+
+    <!-- Empty state -->
+    <string name="empty_title">Android HLMV</string>
+    <string name="empty_body">Load a GoldSrc / Half-Life .mdl to view animations, body groups, skins and textures.</string>
+    <string name="empty_open">Open model</string>
+
+    <!-- Transport -->
+    <string name="transport_play">Play</string>
+    <string name="transport_pause">Pause</string>
+    <string name="transport_loop">Loop animation</string>
+    <string name="transport_speed">Playback speed</string>
+    <string name="transport_sequence">Sequence</string>
+    <string name="transport_sequence_counter">%1$d/%2$d</string>
+    <string name="transport_frame_scrubber">Animation frame</string>
+
+    <!-- Render mode pill -->
+    <string name="render_mode_textured">Textured</string>
+    <string name="render_mode_flat">Flat</string>
+    <string name="render_mode_wireframe">Wireframe</string>
+    <string name="render_mode_texture_wire">Texture+Wire</string>
+    <string name="render_mode_change">Render mode</string>
+    <string name="render_mode_enter_fullscreen">Enter fullscreen</string>
+    <string name="render_mode_exit_fullscreen">Exit fullscreen</string>
+
+    <!-- Bottom sheet tabs -->
+    <string name="tab_overview">Overview</string>
+    <string name="tab_textures">Textures</string>
+    <string name="tab_bones">Bones</string>
+    <string name="tab_anim">Anim</string>
+    <string name="tab_mesh">Mesh</string>
+    <string name="sheet_expand">Expand panel</string>
+    <string name="sheet_collapse">Collapse panel</string>
+    <string name="sheet_drag_handle">Panel drag handle</string>
+
+    <!-- Toolchain screen -->
+    <string name="toolchain_title">Model Toolchain</string>
+    <string name="toolchain_back">Back</string>
+    <string name="toolchain_compile">Compile (QC)</string>
+    <string name="toolchain_decompile">Decompile (MDL)</string>
+    <string name="toolchain_compile_title">Compile QC script</string>
+    <string name="toolchain_compile_body">Pick the folder that contains your .qc file (with its .smd references and textures). The compiled .mdl is written to the shared hlmv/models folder on internal storage.</string>
+    <string name="toolchain_compile_action">Select folder and compile</string>
+    <string name="toolchain_decompile_title">Decompile current model</string>
+    <string name="toolchain_decompile_body">Exports the loaded model as a .qc script with reference .smd files and BMP textures, ready to recompile or edit.</string>
+    <string name="toolchain_decompile_folder">Folder</string>
+    <string name="toolchain_decompile_zip">ZIP archive</string>
+    <string name="toolchain_no_model">Load a model first to decompile it.</string>
+    <string name="toolchain_working">Working…</string>
+
+    <!-- Compile dialog -->
+    <string name="compile_dialog_title">Compile QC</string>
+    <string name="compile_dialog_running">Running</string>
+    <string name="compile_dialog_done_state">Done</string>
+    <string name="compile_dialog_dismiss">Done</string>
 </resources>

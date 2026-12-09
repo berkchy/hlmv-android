@@ -33,17 +33,18 @@ import kotlin.math.hypot
 fun Viewport(
     vm: MdlViewModel,
     modifier: Modifier = Modifier,
-    modelViewportWidth: Dp = Dp.Unspecified,
+    modelViewportBottom: Dp = Dp.Unspecified,
     cameraResetRequest: Int = 0
 ) {
     val state = vm.state
     val context = LocalContext.current
     val density = LocalDensity.current.density
     val renderer = remember { ModelRenderer() }
-    renderer.modelViewportWidthPx = if (modelViewportWidth == Dp.Unspecified) {
+    renderer.modelViewportWidthPx = null
+    renderer.modelViewportBottomPx = if (modelViewportBottom == Dp.Unspecified) {
         null
     } else {
-        { (modelViewportWidth.value * density).toInt().coerceAtLeast(1) }
+        { (modelViewportBottom.value * density).toInt().coerceAtLeast(0) }
     }
     val scene = remember(
         state.document,

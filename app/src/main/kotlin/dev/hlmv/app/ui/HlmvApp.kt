@@ -12,11 +12,10 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,7 +23,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,16 +31,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,42 +51,40 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.Button
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.hlmv.app.MdlViewModel
 import dev.hlmv.app.R
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,8 +94,8 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val state = vm.state
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var panelOpenFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
-    var panelVisibleFraction by rememberSaveable { mutableFloatStateOf(0.47f) }
+    var showToolchain by rememberSaveable { mutableStateOf(false) }
+    var fullscreen by remember { mutableStateOf(false) }
     var pendingExport by remember { mutableIntStateOf(-1) }
     var cameraResetTick by remember { mutableIntStateOf(0) }
     val requestCameraReset: () -> Unit = { cameraResetTick++ }
@@ -105,6 +104,20 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
         if (state.compiling) compileDialogDismissed = false
     }
     val showCompileDialog = (state.compiling || state.compileLogs.isNotEmpty()) && !compileDialogDismissed
+
+    // Bottom sheet expansion (0 = collapsed to handle+tabs, 1 = fully expanded)
+    val sheetScope = rememberCoroutineScope()
+    var sheetExpanded by rememberSaveable { mutableStateOf(false) }
+    val sheetAnim = remember { Animatable(if (sheetExpanded) 1f else 0f) }
+    fun animateSheetTo(target: Float) {
+        sheetScope.launch {
+            sheetAnim.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+            )
+        }
+        sheetExpanded = target > 0.5f
+    }
 
     val openModelLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -128,16 +141,16 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     }
     val exportPngLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("image/png")
-    ) { uri ->
+    ) {
         val index = pendingExport
         pendingExport = -1
-        if (uri != null && index >= 0) {
+        if (it != null && index >= 0) {
             val bitmap = vm.textureBitmap(index)
             if (bitmap == null) {
                 vm.notify("No texture to export")
             } else {
                 runCatching {
-                    resolver.openOutputStream(uri)?.use { out ->
+                    resolver.openOutputStream(it)?.use { out ->
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                     } ?: throw IllegalStateException("Cannot open output stream")
                 }.onFailure { vm.notify("PNG export failed: ${it.message}") }
@@ -257,6 +270,9 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val saveMain = {
         saveModelLauncher.launch(vm.state.document?.displayName ?: "model.mdl")
     }
+    val saveTextures = {
+        saveTextureLauncher.launch(vm.state.textureDocument?.displayName ?: "T.mdl")
+    }
     val onDecompileFolder = { decompileFolderLauncher.launch(null) }
     val onDecompileZip = {
         val name = vm.state.document?.displayName?.substringBeforeLast('.')?.ifBlank { null } ?: "model"
@@ -265,227 +281,341 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
     val onCompileQc = { compileSourceLauncher.launch(null) }
 
     Box(Modifier.fillMaxSize()) {
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val doc = state.document
-            val contentMaxWidth = maxWidth
-            val panelHandleWidth = 24.dp
-            val openPanelWidth = (contentMaxWidth * panelOpenFraction)
-                .coerceIn(contentMaxWidth * 0.38f, contentMaxWidth * 0.62f)
-            val visiblePanelWidth = (contentMaxWidth * panelVisibleFraction)
-                .coerceIn(panelHandleWidth, openPanelWidth)
-            val panelIsExpanded = visiblePanelWidth > panelHandleWidth + 0.5.dp
-            val viewportWidth = if (doc != null) {
-                (contentMaxWidth - visiblePanelWidth).coerceAtLeast(1.dp)
-            } else {
-                contentMaxWidth
-            }
-            Box(Modifier.fillMaxSize()) {
-            Viewport(
-                vm = vm,
-                modifier = Modifier.fillMaxSize(),
-                modelViewportWidth = viewportWidth,
-                cameraResetRequest = cameraResetTick
+        if (showToolchain) {
+            ToolchainScreen(
+                state = state,
+                onBack = { showToolchain = false },
+                onCompileRequest = onCompileQc,
+                onDecompileFolder = onDecompileFolder,
+                onDecompileZip = onDecompileZip
             )
-            Column(Modifier.align(Alignment.TopStart).width(viewportWidth)) {
-            if (state.loading) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-            }
-            if (state.decompiling) {
-                LinearProgressIndicator(
-                    progress = { state.decompileProgress },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-                Text(
-                    state.decompileMessage ?: "Decompiling...",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            }
-            if (doc == null) {
-                Card(
-                    modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                    shape = MaterialTheme.shapes.large,
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer
-                    ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                ) {
-                    Column(
-                        Modifier.padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("Android HLMV", style = MaterialTheme.typography.headlineSmall)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Load a GoldSrc / Half-Life .mdl to view animations, body groups, skins and textures.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                topBar = {
+                    if (!fullscreen) {
+                        HlmvTopBar(
+                            vm = vm,
+                            onOpen = openModel,
+                            onSave = saveMain,
+                            onToolchain = { showToolchain = true },
+                            onResetView = requestCameraReset,
+                            onSaveTextures = if (state.textureDocument != null) saveTextures else null
                         )
-                        Spacer(Modifier.height(14.dp))
-                        Button(onClick = openModel) {
-                            Icon(Icons.Default.FolderOpen, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Open model")
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(snackbar) }
+            ) { padding ->
+                BoxWithConstraints(
+                    Modifier.fillMaxSize().padding(padding)
+                ) {
+                    val doc = state.document
+                    val seq = doc?.model?.sequences?.getOrNull(state.sequenceIndex)
+                    val showScrubber = seq != null && seq.numFrames > 1
+                    val sheetContentMax = (maxHeight * 0.55f).coerceAtLeast(160.dp)
+                    val bottomChrome = if (doc == null || fullscreen) {
+                        0.dp
+                    } else {
+                        TransportBarHeight +
+                            (if (showScrubber) FrameScrubberHeight else 0.dp) +
+                            SheetHandleHeight + SheetTabBarHeight +
+                            sheetContentMax * sheetAnim.value
+                    }
+
+                    Viewport(
+                        vm = vm,
+                        modifier = Modifier.fillMaxSize(),
+                        modelViewportBottom = bottomChrome,
+                        cameraResetRequest = cameraResetTick
+                    )
+
+                    if (doc != null && !fullscreen) {
+                        OrientationGizmo(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(16.dp)
+                        )
+                    }
+
+                    Column(
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        if (state.loading) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                        if (state.decompiling) {
+                            LinearProgressIndicator(
+                                progress = { state.decompileProgress },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                            )
+                            Text(
+                                state.decompileMessage ?: "Decompiling...",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (doc == null) {
+                        EmptyState(
+                            onOpen = openModel,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+
+                    if (doc != null) {
+                        RenderModePill(
+                            vm = vm,
+                            onResetCamera = requestCameraReset,
+                            fullscreen = fullscreen,
+                            onToggleFullscreen = { fullscreen = !fullscreen },
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 16.dp, bottom = bottomChrome + 12.dp)
+                        )
+                    }
+
+                    if (doc != null && !fullscreen) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth(),
+                            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shadowElevation = 8.dp
+                        ) {
+                            Column(Modifier.fillMaxWidth()) {
+                                TransportBar(vm)
+                                if (showScrubber) FrameScrubber(vm)
+                                InspectorSheet(
+                                    expandedFraction = sheetAnim.value,
+                                    onDragFraction = { fraction ->
+                                        sheetScope.launch { sheetAnim.snapTo(fraction) }
+                                    },
+                                    onSnapRequest = { target -> animateSheetTo(target) },
+                                    onToggleRequest = {
+                                        animateSheetTo(if (sheetAnim.value > 0.5f) 0f else 1f)
+                                    },
+                                    tab = tab,
+                                    onTabSelected = { tab = it },
+                                    maxContentHeight = sheetContentMax
+                                ) { selectedTab ->
+                                    when (selectedTab) {
+                                        0 -> InfoTab(
+                                            vm,
+                                            onSave = saveMain,
+                                            onSaveTextures = saveTextures,
+                                            onDecompileFolder = onDecompileFolder,
+                                            onDecompileZip = onDecompileZip
+                                        )
+                                        1 -> TexturesTab(
+                                            vm,
+                                            TextureActions(
+                                                openTextures = { openTextureLauncher.launch(arrayOf("*/*")) },
+                                                saveTextures = saveTextures,
+                                                exportPng = { index ->
+                                                    pendingExport = index
+                                                    val name = vm.textures.getOrNull(index)?.name
+                                                        ?.substringBeforeLast('.') ?: "texture"
+                                                    exportPngLauncher.launch("$name.png")
+                                                },
+                                                replacePng = { replaceTextureLauncher.launch(arrayOf("image/*")) }
+                                            )
+                                        )
+                                        2 -> RigTab(vm)
+                                        3 -> AnimationsTab(vm)
+                                        else -> BodyTab(vm)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
-            if (doc != null) {
-                RightInspectorPanel(
-                    vm = vm,
-                    tab = tab,
-                    onTabSelected = { tab = it },
-                    expanded = panelIsExpanded,
-                    onExpandedChange = { expand ->
-                        panelVisibleFraction = if (expand) {
-                            panelOpenFraction
-                        } else {
-                            panelHandleWidth.value / contentMaxWidth.value
-                        }
-                    },
-                    panelWidth = openPanelWidth,
-                    visibleWidth = visiblePanelWidth,
-                    onVisibleWidthChange = { width ->
-                        panelVisibleFraction = width.value / contentMaxWidth.value
-                        if (width > openPanelWidth) {
-                            panelOpenFraction = (width.value / contentMaxWidth.value)
-                                .coerceIn(0.38f, 0.62f)
-                        }
-                    },
-                    maxWidth = contentMaxWidth,
-                    onSave = saveMain,
-                    onSaveTextures = {
-                        saveTextureLauncher.launch(vm.state.textureDocument?.displayName ?: "T.mdl")
-                    },
-                    onDecompileFolder = onDecompileFolder,
-                    onDecompileZip = onDecompileZip,
-                    onOpenTextures = { openTextureLauncher.launch(arrayOf("*/*")) },
-                    onExportPng = { index ->
-                        pendingExport = index
-                        val name = vm.textures.getOrNull(index)?.name?.substringBeforeLast('.') ?: "texture"
-                        exportPngLauncher.launch("$name.png")
-                    },
-                    onReplacePng = { replaceTextureLauncher.launch(arrayOf("image/*")) },
-                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight()
-                        .padding(bottom = 72.dp)
-                )
-            }
-            StudioHotbar(
-                canDecompile = doc != null && !state.decompiling,
-                canCompile = !state.compiling,
-                canResetView = doc != null,
-                onOpen = openModel,
-                onDecompile = onDecompileZip,
-                onCompile = onCompileQc,
-                onResetView = requestCameraReset,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
         }
-    }
-}
-    if (showCompileDialog) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.60f))
-                    .pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                awaitPointerEvent().changes.forEach { it.consume() }
+
+        if (showCompileDialog) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.60f))
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                }
                             }
                         }
-                    }
-            )
-            CompileQcDialog(
-                compiling = state.compiling,
-                progress = state.compileProgress,
-                message = state.compileMessage,
-                logs = state.compileLogs,
-                onDismiss = { compileDialogDismissed = true }
-            )
-        }
-    }
-    }
-}
-
-@Composable
-private fun StudioHotbar(
-    canDecompile: Boolean,
-    canCompile: Boolean,
-    canResetView: Boolean,
-    onOpen: () -> Unit,
-    onDecompile: () -> Unit,
-    onCompile: () -> Unit,
-    onResetView: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-            modifier = modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 6.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 0.dp,
-            shadowElevation = 6.dp,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                HotbarAction(Icons.Default.FolderOpen, "Open", true, onOpen, Modifier.weight(1f))
-                HotbarAction(Icons.Default.Archive, "Decompile", canDecompile, onDecompile, Modifier.weight(1f))
-                HotbarAction(Icons.Default.Build, "Compile", canCompile, onCompile, Modifier.weight(1f))
-                HotbarAction(Icons.Default.Refresh, "Reset View", canResetView, onResetView, Modifier.weight(1f))
+                )
+                CompileQcDialog(
+                    compiling = state.compiling,
+                    progress = state.compileProgress,
+                    message = state.compileMessage,
+                    logs = state.compileLogs,
+                    onDismiss = { compileDialogDismissed = true }
+                )
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HlmvTopBar(
+    vm: MdlViewModel,
+    onOpen: () -> Unit,
+    onSave: () -> Unit,
+    onToolchain: () -> Unit,
+    onResetView: () -> Unit,
+    onSaveTextures: (() -> Unit)?
+) {
+    val state = vm.state
+    val doc = state.document
+    var menuOpen by remember { mutableStateOf(false) }
+
+    TopAppBar(
+        title = {
+            Column {
+                Text(
+                    text = doc?.displayName ?: stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (doc != null) {
+                    Text(
+                        text = stringResource(
+                            R.string.model_stats_format,
+                            doc.model.triangleCount.toString(),
+                            doc.model.bones.size.toString()
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.no_model_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                }
+            }
+        },
+        actions = {
+            IconButton(onClick = onOpen) {
+                Icon(
+                    Icons.Filled.FolderOpen,
+                    contentDescription = stringResource(R.string.action_open_model)
+                )
+            }
+            IconButton(onClick = onSave, enabled = doc != null) {
+                Icon(
+                    Icons.Filled.Save,
+                    contentDescription = stringResource(R.string.action_save_model)
+                )
+            }
+            IconButton(onClick = onToolchain) {
+                Icon(
+                    Icons.Filled.Tune,
+                    contentDescription = stringResource(R.string.action_toolchain)
+                )
+            }
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = stringResource(R.string.action_more)
+                    )
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_reset_view)) },
+                        leadingIcon = {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
+                        },
+                        enabled = doc != null,
+                        onClick = {
+                            onResetView()
+                            menuOpen = false
+                        }
+                    )
+                    if (onSaveTextures != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_save_model)) },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(20.dp))
+                            },
+                            onClick = {
+                                onSaveTextures()
+                                menuOpen = false
+                            }
+                        )
+                    }
+                }
+            }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    )
 }
 
 @Composable
-private fun HotbarAction(
-    icon: ImageVector,
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = modifier.padding(vertical = 2.dp)
+private fun EmptyState(onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.padding(24.dp),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        IconButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.size(32.dp)
+        Column(
+            Modifier.padding(28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
+            Icon(
+                Icons.Filled.FolderOpen,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(40.dp)
+            )
+            Text(
+                stringResource(R.string.empty_title),
+                style = MaterialTheme.typography.headlineSmall
+            )
+            Text(
+                stringResource(R.string.empty_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            Button(
+                onClick = onOpen,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = MaterialTheme.shapes.large
+            ) {
+                Text(stringResource(R.string.empty_open))
+            }
         }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -509,12 +639,19 @@ private fun CompileQcDialog(
         ) {
             Row(
                 Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Compile QC", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (compiling) "Running" else "Done",
+                    stringResource(R.string.compile_dialog_title),
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    if (compiling) {
+                        stringResource(R.string.compile_dialog_running)
+                    } else {
+                        stringResource(R.string.compile_dialog_done_state)
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -548,7 +685,9 @@ private fun CompileQcDialog(
             }
             if (!compiling) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Done") }
+                    TextButton(onClick = onDismiss) {
+                        Text(stringResource(R.string.compile_dialog_dismiss))
+                    }
                 }
             }
         }
