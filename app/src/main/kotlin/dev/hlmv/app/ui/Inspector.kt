@@ -309,14 +309,14 @@ private fun InspectorCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(
-            Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             SectionTitle(title, subtitle)
@@ -326,7 +326,7 @@ private fun InspectorCard(
 }
 
 @Composable
-private fun inspectorSpacing() = 10.dp
+private fun inspectorSpacing() = 16.dp
 
 @Composable
 private fun SliderRow(
@@ -344,7 +344,7 @@ private fun SliderRow(
         ) {
             Text(
                 label,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
@@ -354,6 +354,7 @@ private fun SliderRow(
                 readout,
                 style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
@@ -1027,7 +1028,7 @@ private fun InfoLine(label: String, value: String) {
         )
         Text(
             value,
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             fontFamily = FontFamily.Monospace
         )
     }
