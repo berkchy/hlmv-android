@@ -713,38 +713,88 @@ class MdlViewModel : ViewModel() {
     }
 
     /**
-     * Camera framing bounds: bind-pose vertex bounds only. Unioning sequence
-     * bounding boxes (animation extremes, sometimes thousands of units) pushed
-     * the camera far away from the model, so framing stays anchored to the mesh.
+     * Camera framing bounds: bind-pose vertex bounds unioned with sequence
+     * bounding boxes. Some models author the bind pose lying flat (height along
+     * X) and only stand up through the root bone animation, so bind-only framing
+     * aims at the ground and crops the animated model. Sequence boxes larger
+     * than 3x the reference extent (bind or header bounds) are skipped as
+     * outliers so corrupt animation data cannot push the camera away.
      */
     fun modelBounds(): Array<Vec3>? {
         val doc = state.document ?: return null
-        return OverlayBuilder.modelBounds(doc.model)
+        val bind = OverlayBuilder.modelBounds(doc.model)
+        if (bind.size < 2) return bind
+        var min = bind[0]
+        var max = bind[1]
+        val header = doc.model.header
+        val headerExtent = maxOf(
+            header.bbMax.x - header.bbMin.x,
+            header.bbMax.y - header.bbMin.y,
+            header.bbMax.z - header.bbMin.z
+        )
+        val referenceExtent = maxOf(
+            maxOf(max.x - min.x, max.y - min.y, max.z - min.z),
+            headerExtent
+        ).coerceAtLeast(1f)
+        for (seq in doc.model.sequences) {
+            val a = seq.bbMin
+            val b = seq.bbMax
+            if (a.x > b.x || a.y > b.y || a.z > b.z) continue
+            if (a.x == 0f && a.y == 0f && a.z == 0f && b.x == 0f && b.y == 0f && b.z == 0f) continue
+            val seqExtent = maxOf(b.x - a.x, b.y - a.y, b.z - a.z)
+            if (seqExtent > referenceExtent * 3f) continue
+            min = Vec3(minOf(min.x, a.x), minOf(min.y, a.y), minOf(min.z, a.z))
+            max = Vec3(maxOf(max.x, b.x), maxOf(max.y, b.y), maxOf(max.z, b.z))
+        }
+        return arrayOf(min, max)
     }
 
     /**
-     * Model facing direction in GoldSrc space (x/y plane), derived from the header
-     * eye position relative to the bounds center. Most GoldSrc models face +Y, but
-     * custom models may face +X; fall back to +Y when the eye offset is negligible
-     * (props, weapons, headless geometry).
+     * Model facing direction in GoldSrc space (x/y plane). The bind-space facing
+     * comes from the header eye position when usable, otherwise from the bind
+     * layout convention (+Y standing, +Z when authored lying on its back); the
+     * first sequence's root-bone rotation then maps it into animated space, which
+     * is where custom models that stand up via animation are faced correctly.
      */
-    fun facingDirection(bounds: Array<Vec3>): Vec3 {
+    fun facingDirection(): Vec3 {
         val doc = state.document ?: return Vec3(0f, 1f, 0f)
+        val model = doc.model
+        // Layout detection and eye offset are bind-space concepts, so use the
+        // bind-pose bounds here rather than the animated union passed to camera.
+        val bounds = OverlayBuilder.modelBounds(model)
         if (bounds.size < 2) return Vec3(0f, 1f, 0f)
+        val sizeX = bounds[1].x - bounds[0].x
+        val sizeY = bounds[1].y - bounds[0].y
+        val sizeZ = bounds[1].z - bounds[0].z
         val centerX = (bounds[0].x + bounds[1].x) * 0.5f
         val centerY = (bounds[0].y + bounds[1].y) * 0.5f
-        val eye = doc.model.header.eyePosition
-        val fx = eye.x - centerX
-        val fy = eye.y - centerY
-        val extent = maxOf(bounds[1].x - bounds[0].x, bounds[1].y - bounds[0].y, 1f)
-        val len = kotlin.math.sqrt(fx * fx + fy * fy)
-        if (len < extent * 0.04f) return Vec3(0f, 1f, 0f)
-        return Vec3(fx / len, fy / len, 0f)
+        val eye = model.header.eyePosition
+        val eyeFx = eye.x - centerX
+        val eyeFy = eye.y - centerY
+        val eyeLen = kotlin.math.sqrt(eyeFx * eyeFx + eyeFy * eyeFy)
+        val extent = maxOf(sizeX, sizeY, 1f)
+        val bindFacing = when {
+            eyeLen >= extent * 0.04f -> Vec3(eyeFx / eyeLen, eyeFy / eyeLen, 0f)
+            sizeZ < sizeX && sizeZ < sizeY -> Vec3(0f, 0f, 1f)
+            else -> Vec3(0f, 1f, 0f)
+        }
+        val seq = model.sequences.firstOrNull()
+        val pose = if (seq != null && model.bones.isNotEmpty()) {
+            AnimationEvaluator.evaluate(model, seq, 0f, 0.5f, 0.5f)
+        } else {
+            AnimationEvaluator.restPose(model)
+        }
+        val worlds = AnimationEvaluator.worldTransforms(model, pose, Mat4.identity())
+        val root = worlds.firstOrNull() ?: return Vec3(0f, 1f, 0f)
+        val animated = root.transformDirection(bindFacing)
+        val len = kotlin.math.sqrt(animated.x * animated.x + animated.y * animated.y)
+        if (len < 0.1f) return Vec3(0f, 1f, 0f)
+        return Vec3(animated.x / len, animated.y / len, 0f)
     }
 
     fun cameraFrame(): Pair<Array<Vec3>, Vec3>? {
         val bounds = modelBounds() ?: return null
-        return bounds to facingDirection(bounds)
+        return bounds to facingDirection()
     }
 
     fun buildScene(): Scene? {
