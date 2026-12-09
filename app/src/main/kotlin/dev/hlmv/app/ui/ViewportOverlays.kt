@@ -43,7 +43,7 @@ import dev.hlmv.app.R
 import dev.hlmv.core.math.Vec3
 
 /**
- * Live axes gizmo: world X (green), Y (blue) and Z (red) axes projected through the
+ * Live axes gizmo: world X (red), Y (green) and Z (blue) axes projected through the
  * orbit camera basis for the given yaw/pitch, so it rotates with the camera.
  * Axes pointing toward the viewer are drawn brighter than those pointing away.
  */
@@ -69,10 +69,12 @@ fun OrientationGizmo(yawDegrees: Float, pitchDegrees: Float, modifier: Modifier 
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension * 0.36f
             val stroke = 2.5.dp.toPx()
+            // Colors must match the scene axis lines in ModelRenderer:
+            // X = red, Y = green, Z = blue.
             val axes = listOf(
-                Vec3(1f, 0f, 0f) to Color(0xFF7BD88A),
-                Vec3(0f, 1f, 0f) to Color(0xFF6FB1FF),
-                Vec3(0f, 0f, 1f) to Color(0xFFFF8A7A)
+                Vec3(1f, 0f, 0f) to Color(0xFFE05252),
+                Vec3(0f, 1f, 0f) to Color(0xFF4DD959),
+                Vec3(0f, 0f, 1f) to Color(0xFF4D80FF)
             )
             axes.forEach { (axis, color) ->
                 val sx = axis.dot(right)
