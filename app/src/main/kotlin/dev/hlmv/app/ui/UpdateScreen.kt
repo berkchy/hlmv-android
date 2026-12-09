@@ -8,6 +8,16 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.Settings
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,6 +25,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +72,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -95,6 +111,7 @@ fun UpdateScreen(onBack: () -> Unit) {
     var downloadPercent by remember { mutableStateOf<Int?>(null) }
     var downloadFinished by remember { mutableStateOf(false) }
     var downloadFailed by remember { mutableStateOf(false) }
+    var installBlocked by remember { mutableStateOf(false) }
 
     val packageInfo = remember {
         context.packageManager.getPackageInfo(context.packageName, 0)
@@ -139,6 +156,26 @@ fun UpdateScreen(onBack: () -> Unit) {
                 DownloadManager.STATUS_SUCCESSFUL -> {
                     downloadPercent = 100
                     downloadFinished = true
+                    val apkUri = manager.getUriForDownloadedFile(id)
+                    if (apkUri != null) {
+                        if (context.packageManager.canRequestPackageInstalls()) {
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_ACTIVITY_NEW_TASK
+                                )
+                            }
+                            runCatching { context.startActivity(installIntent) }
+                        } else {
+                            installBlocked = true
+                            val settingsIntent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                            runCatching { context.startActivity(settingsIntent) }
+                        }
+                    }
                     break
                 }
                 DownloadManager.STATUS_FAILED -> {
@@ -177,6 +214,7 @@ fun UpdateScreen(onBack: () -> Unit) {
         }
         downloadFinished = false
         downloadFailed = false
+        installBlocked = false
         downloadPercent = 0
         downloadId = manager.enqueue(request)
     }
@@ -390,15 +428,14 @@ fun UpdateScreen(onBack: () -> Unit) {
                                 ) {
                                     val downloading = downloadId > 0 && !downloadFinished && !downloadFailed
                                     FilledIconButton(
-                                        onClick = { startDownload(release) },
-                                        enabled = !release.apkDownloadUrl.isNullOrBlank() && !downloading,
+                                        onClick = { if (!downloading) startDownload(release) },
+                                        enabled = !release.apkDownloadUrl.isNullOrBlank(),
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.size(52.dp)
                                     ) {
                                         if (downloading) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(22.dp),
-                                                strokeWidth = 2.dp,
+                                            ExpressiveLoader(
+                                                modifier = Modifier.size(24.dp),
                                                 color = MaterialTheme.colorScheme.onPrimary
                                             )
                                         } else {
@@ -422,15 +459,36 @@ fun UpdateScreen(onBack: () -> Unit) {
                                 if (downloadId > 0) {
                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         if (!downloadFinished && !downloadFailed) {
-                                            LinearProgressIndicator(
-                                                progress = { (downloadPercent ?: 0) / 100f },
-                                                modifier = Modifier.fillMaxWidth()
+                                            val fraction by animateFloatAsState(
+                                                targetValue = (downloadPercent ?: 0) / 100f,
+                                                label = "downloadProgress"
                                             )
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .height(10.dp)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                                            ) {
+                                                Box(
+                                                    Modifier
+                                                        .fillMaxHeight()
+                                                        .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(MaterialTheme.colorScheme.primary)
+                                                )
+                                            }
                                         }
                                         Text(
                                             when {
                                                 downloadFailed -> stringResource(R.string.update_download_failed)
-                                                downloadFinished -> stringResource(R.string.update_downloaded)
+                                                downloadFinished -> stringResource(
+                                                    if (installBlocked) {
+                                                        R.string.update_install_permission_needed
+                                                    } else {
+                                                        R.string.update_installing
+                                                    }
+                                                )
                                                 else -> stringResource(
                                                     R.string.update_downloading_format,
                                                     downloadPercent ?: 0
@@ -484,6 +542,7 @@ fun UpdateScreen(onBack: () -> Unit) {
                                                 downloadPercent = null
                                                 downloadFinished = false
                                                 downloadFailed = false
+                                                installBlocked = false
                                             }
                                     ) {
                                         Row(
@@ -679,6 +738,42 @@ private fun AvatarImage(url: String?, modifier: Modifier = Modifier) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(20.dp))
             }
+        }
+    }
+}
+
+/**
+ * Material-You-expressive style loading indicator: a rotating rounded square that
+ * continuously morphs toward a circle and back, instead of the classic spinner arc.
+ */
+@Composable
+private fun ExpressiveLoader(modifier: Modifier = Modifier, color: Color) {
+    val transition = rememberInfiniteTransition(label = "expressiveLoader")
+    val rotation by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing)),
+        label = "rotation"
+    )
+    val cornerRadiusDp by transition.animateFloat(
+        initialValue = 4f,
+        targetValue = 16f,
+        animationSpec = infiniteRepeatable(
+            tween(750, easing = FastOutSlowInEasing),
+            RepeatMode.Reverse
+        ),
+        label = "cornerRadius"
+    )
+    Canvas(modifier) {
+        val inset = size.minDimension * 0.14f
+        val loaderSize = size.minDimension - inset * 2
+        withTransform({ rotate(rotation, center) }) {
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(inset, inset),
+                size = Size(loaderSize, loaderSize),
+                cornerRadius = CornerRadius(cornerRadiusDp.dp.toPx(), cornerRadiusDp.dp.toPx())
+            )
         }
     }
 }

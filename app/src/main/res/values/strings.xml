@@ -93,6 +93,8 @@
     <string name="update_downloading_format">Downloading… %1$d%%</string>
     <string name="update_downloaded">Downloaded to Downloads — tap the system notification to install</string>
     <string name="update_download_failed">Download failed</string>
+    <string name="update_installing">Downloaded — opening installer…</string>
+    <string name="update_install_permission_needed">Downloaded to Downloads — allow installs from unknown sources, then tap the APK to install</string>
 
     <!-- Inspector common -->
     <string name="insp_channel_pos_x">Pos X</string>
