@@ -2,17 +2,17 @@ package dev.hlmv.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsRun
@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,14 +38,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.hlmv.app.R
 
-val SheetHandleHeight = 28.dp
-val SheetTabBarHeight = 68.dp
+val SheetHandleHeight = 20.dp
+val SheetTabBarHeight = 52.dp
 
 private data class SheetTabSpec(
     @param:StringRes val titleRes: Int,
@@ -61,11 +60,9 @@ private val SheetTabs = listOf(
 )
 
 /**
- * Persistent bottom sheet hosting the inspector tabs.
- *
- * [expandedFraction] is 0 when collapsed (only handle + tab bar visible) and 1 when fully
- * expanded to [maxContentHeight]. Dragging the handle updates the fraction live via
- * [onDragFraction]; releasing calls [onSnapRequest] with the nearest detent.
+ * Bottom-sheet section of the floating deck: drag handle, tab chips row and the
+ * tab content reveal. [expandedFraction] is 0 when collapsed (only handle + chips
+ * visible) and 1 when fully expanded to [maxContentHeight].
  */
 @Composable
 fun InspectorSheet(
@@ -109,8 +106,7 @@ fun InspectorSheet(
                             onSnapRequest(if (expandedFraction > 0.5f) 1f else 0f)
                         }
                     )
-                }
-                .clickable { onToggleRequest() },
+                },
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -124,64 +120,35 @@ fun InspectorSheet(
             )
         }
 
-        // Tab bar
+        // Tab chips row (horizontally scrollable) + expand chevron
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(SheetTabBarHeight)
-                .padding(horizontal = 4.dp),
+                .padding(start = 12.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SheetTabs.forEachIndexed { index, spec ->
-                val selected = index == tab
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SheetTabs.forEachIndexed { index, spec ->
+                    FilterChip(
+                        selected = index == tab,
+                        onClick = {
                             onTabSelected(index)
                             if (expandedFraction < 0.99f) onSnapRequest(1f)
-                        }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier
-                                .width(52.dp)
-                                .height(30.dp)
-                                .background(
-                                    color = if (selected) {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    } else {
-                                        androidx.compose.ui.graphics.Color.Transparent
-                                    },
-                                    shape = CircleShape
-                                )
-                        )
-                        Icon(
-                            imageVector = spec.icon,
-                            contentDescription = stringResource(spec.titleRes),
-                            tint = if (selected) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        text = stringResource(spec.titleRes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
                         },
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis
+                        leadingIcon = {
+                            Icon(
+                                imageVector = spec.icon,
+                                contentDescription = null,
+                                modifier = Modifier.width(18.dp).height(18.dp)
+                            )
+                        },
+                        label = { Text(stringResource(spec.titleRes)) }
                     )
                 }
             }

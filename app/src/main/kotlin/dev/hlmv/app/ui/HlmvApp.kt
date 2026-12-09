@@ -321,7 +321,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                         TransportBarHeight +
                             (if (showScrubber) FrameScrubberHeight else 0.dp) +
                             SheetHandleHeight + SheetTabBarHeight +
-                            sheetContentMax * sheetAnim.value
+                            sheetContentMax * sheetAnim.value + 12.dp
                     }
 
                     Viewport(
@@ -343,7 +343,7 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                         Modifier
                             .align(Alignment.TopStart)
                             .fillMaxWidth()
-                            .padding(top = 64.dp)
+                            .padding(top = 8.dp)
                     ) {
                         if (state.loading) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -372,14 +372,14 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                     }
 
                     if (doc != null) {
-                        RenderModePill(
+                        ViewportToolbar(
                             vm = vm,
                             onResetCamera = requestCameraReset,
                             fullscreen = fullscreen,
                             onToggleFullscreen = { fullscreen = !fullscreen },
                             modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(start = 16.dp, top = 12.dp)
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 12.dp, bottom = bottomChrome)
                         )
                     }
 
@@ -387,10 +387,15 @@ fun HlmvApp(vm: MdlViewModel = viewModel()) {
                         Surface(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
-                                .fillMaxWidth(),
-                            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                            shape = RoundedCornerShape(24.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shadowElevation = 8.dp
+                            shadowElevation = 12.dp,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                            )
                         ) {
                             Column(Modifier.fillMaxWidth()) {
                                 TransportBar(vm)

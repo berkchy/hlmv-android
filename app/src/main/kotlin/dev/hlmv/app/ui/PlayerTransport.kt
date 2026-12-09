@@ -1,9 +1,8 @@
 package dev.hlmv.app.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,13 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Loop
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
@@ -26,7 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -37,13 +35,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.hlmv.app.MdlViewModel
 import dev.hlmv.app.R
 
-val TransportBarHeight = 64.dp
-val FrameScrubberHeight = 52.dp
+val TransportBarHeight = 60.dp
+val FrameScrubberHeight = 44.dp
 
 private val SpeedPresets = listOf(
     0.25f to "0.25x",
@@ -66,58 +65,55 @@ fun TransportBar(vm: MdlViewModel) {
         modifier = Modifier
             .fillMaxWidth()
             .height(TransportBarHeight)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         FilledIconButton(
             onClick = { vm.togglePlay() },
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier.size(52.dp)
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.size(48.dp)
         ) {
             Icon(
                 imageVector = if (vm.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 contentDescription = stringResource(if (vm.playing) R.string.transport_pause else R.string.transport_play)
             )
         }
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(12.dp))
 
+        // Two-line sequence block: label on top, counter + frame count below.
         Box(Modifier.weight(1f)) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
                     .clickable { sequenceMenuOpen = true }
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = seq.label.ifBlank { "<unnamed>" },
-                        style = MaterialTheme.typography.bodyLarge,
+                        text = seq.label.ifBlank { stringResource(R.string.insp_unnamed) },
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = stringResource(
-                            R.string.transport_sequence_counter,
+                            R.string.transport_sequence_meta_format,
                             state.sequenceIndex + 1,
-                            model.sequences.size
+                            model.sequences.size,
+                            seq.numFrames
                         ),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = Icons.Filled.ArrowDropDown,
-                        contentDescription = stringResource(R.string.transport_sequence),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1
                     )
                 }
+                Icon(
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = stringResource(R.string.transport_sequence),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
             DropdownMenu(
                 expanded = sequenceMenuOpen,
@@ -127,7 +123,7 @@ fun TransportBar(vm: MdlViewModel) {
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = s.label.ifBlank { "<unnamed>" },
+                                text = s.label.ifBlank { stringResource(R.string.insp_unnamed) },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -205,18 +201,25 @@ fun TransportBar(vm: MdlViewModel) {
 fun FrameScrubber(vm: MdlViewModel) {
     val max = vm.maxFrame
     if (max <= 0f) return
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(FrameScrubberHeight)
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Slider(
             value = vm.frame.coerceIn(0f, max),
             onValueChange = { vm.seek(it) },
             valueRange = 0f..max,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = "%.0f/%d".format(vm.frame, max.toInt()),
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
         )
     }
 }

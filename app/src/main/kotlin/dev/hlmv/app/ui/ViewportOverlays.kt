@@ -1,27 +1,29 @@
 package dev.hlmv.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,7 +35,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.hlmv.app.MdlViewModel
 import dev.hlmv.app.R
 
@@ -64,9 +68,13 @@ fun OrientationGizmo(modifier: Modifier = Modifier) {
     }
 }
 
-/** Floating pill (bottom-right of the viewport) with the current render mode and view actions. */
+/**
+ * Vertical mini-toolbar hugging the viewport's right edge: render mode (with menu),
+ * camera reset and fullscreen toggle. Deliberately unlike a bottom pill — it stays
+ * reachable in the viewport's middle band, clear of the bottom deck.
+ */
 @Composable
-fun RenderModePill(
+fun ViewportToolbar(
     vm: MdlViewModel,
     onResetCamera: () -> Unit,
     fullscreen: Boolean,
@@ -83,26 +91,30 @@ fun RenderModePill(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
-        shadowElevation = 6.dp
+        shadowElevation = 6.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
     ) {
-        Row(
-            modifier = Modifier.padding(start = 8.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box {
-                TextButton(onClick = { menuOpen = true }) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(
+                            imageVector = Icons.Filled.Palette,
+                            contentDescription = stringResource(R.string.render_mode_change),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     Text(
                         text = stringResource(modeNameRes),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = Icons.Filled.ArrowDropDown,
-                        contentDescription = stringResource(R.string.render_mode_change),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
                     )
                 }
                 DropdownMenu(
@@ -135,18 +147,42 @@ fun RenderModePill(
                     }
                 }
             }
-            IconButton(onClick = onResetCamera) {
-                Icon(
-                    imageVector = Icons.Filled.CenterFocusStrong,
-                    contentDescription = stringResource(R.string.action_reset_view)
+
+            HorizontalDivider(Modifier.padding(vertical = 6.dp).width(32.dp))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = onResetCamera) {
+                    Icon(
+                        imageVector = Icons.Filled.CenterFocusStrong,
+                        contentDescription = stringResource(R.string.action_reset_view)
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.toolbar_reset),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
                 )
             }
-            IconButton(onClick = onToggleFullscreen) {
-                Icon(
-                    imageVector = if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
-                    contentDescription = stringResource(
-                        if (fullscreen) R.string.render_mode_exit_fullscreen else R.string.render_mode_enter_fullscreen
+
+            HorizontalDivider(Modifier.padding(vertical = 6.dp).width(32.dp))
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = onToggleFullscreen) {
+                    Icon(
+                        imageVector = if (fullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
+                        contentDescription = stringResource(
+                            if (fullscreen) R.string.render_mode_exit_fullscreen else R.string.render_mode_enter_fullscreen
+                        )
                     )
+                }
+                Text(
+                    text = stringResource(R.string.toolbar_full),
+                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 10.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
                 )
             }
         }

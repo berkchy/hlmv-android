@@ -23,6 +23,9 @@
     <string name="transport_speed">Playback speed</string>
     <string name="transport_sequence">Sequence</string>
     <string name="transport_sequence_counter">%1$d/%2$d</string>
+    <string name="transport_sequence_meta_format">%1$d/%2$d • %3$d frames</string>
+    <string name="toolbar_reset">Reset</string>
+    <string name="toolbar_full">Full</string>
     <string name="transport_frame_scrubber">Animation frame</string>
 
     <!-- Render mode pill -->
