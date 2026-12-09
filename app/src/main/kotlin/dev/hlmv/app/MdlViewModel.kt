@@ -712,30 +712,39 @@ class MdlViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Camera framing bounds: bind-pose vertex bounds only. Unioning sequence
+     * bounding boxes (animation extremes, sometimes thousands of units) pushed
+     * the camera far away from the model, so framing stays anchored to the mesh.
+     */
     fun modelBounds(): Array<Vec3>? {
         val doc = state.document ?: return null
-        val bind = OverlayBuilder.modelBounds(doc.model)
-        if (bind.size < 2) return bind
-        var min = bind[0]
-        var max = bind[1]
-        val bindExtent = maxOf(
-            max.x - min.x,
-            max.y - min.y,
-            max.z - min.z
-        ).coerceAtLeast(1f)
-        for (seq in doc.model.sequences) {
-            val a = seq.bbMin
-            val b = seq.bbMax
-            if (a.x > b.x || a.y > b.y || a.z > b.z) continue
-            if (a.x == 0f && a.y == 0f && a.z == 0f && b.x == 0f && b.y == 0f && b.z == 0f) continue
-            // Outlier guard: some models ship sequences with absurd bounding boxes
-            // (thousands of units) that would push the camera far away from the model.
-            val seqExtent = maxOf(b.x - a.x, b.y - a.y, b.z - a.z)
-            if (seqExtent > bindExtent * 3f) continue
-            min = Vec3(minOf(min.x, a.x), minOf(min.y, a.y), minOf(min.z, a.z))
-            max = Vec3(maxOf(max.x, b.x), maxOf(max.y, b.y), maxOf(max.z, b.z))
-        }
-        return arrayOf(min, max)
+        return OverlayBuilder.modelBounds(doc.model)
+    }
+
+    /**
+     * Model facing direction in GoldSrc space (x/y plane), derived from the header
+     * eye position relative to the bounds center. Most GoldSrc models face +Y, but
+     * custom models may face +X; fall back to +Y when the eye offset is negligible
+     * (props, weapons, headless geometry).
+     */
+    fun facingDirection(bounds: Array<Vec3>): Vec3 {
+        val doc = state.document ?: return Vec3(0f, 1f, 0f)
+        if (bounds.size < 2) return Vec3(0f, 1f, 0f)
+        val centerX = (bounds[0].x + bounds[1].x) * 0.5f
+        val centerY = (bounds[0].y + bounds[1].y) * 0.5f
+        val eye = doc.model.header.eyePosition
+        val fx = eye.x - centerX
+        val fy = eye.y - centerY
+        val extent = maxOf(bounds[1].x - bounds[0].x, bounds[1].y - bounds[0].y, 1f)
+        val len = kotlin.math.sqrt(fx * fx + fy * fy)
+        if (len < extent * 0.04f) return Vec3(0f, 1f, 0f)
+        return Vec3(fx / len, fy / len, 0f)
+    }
+
+    fun cameraFrame(): Pair<Array<Vec3>, Vec3>? {
+        val bounds = modelBounds() ?: return null
+        return bounds to facingDirection(bounds)
     }
 
     fun buildScene(): Scene? {

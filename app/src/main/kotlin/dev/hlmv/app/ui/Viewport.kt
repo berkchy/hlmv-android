@@ -83,13 +83,13 @@ fun Viewport(
             setRenderer(renderer)
             renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
             setOnTouchListener(
-                TouchHandler(renderer.camera, { vm.modelBounds() }) { requestRender() }
+                TouchHandler(renderer.camera, { vm.cameraFrame() }) { requestRender() }
             )
         }
     }
 
     fun resetCamera() {
-        vm.modelBounds()?.let { bounds -> renderer.camera.reset(bounds) }
+        vm.cameraFrame()?.let { (bounds, facing) -> renderer.camera.reset(bounds, facing) }
         vm.resetViewmodelCamera()
         glView.requestRender()
     }
@@ -118,8 +118,8 @@ fun Viewport(
     }
 
     LaunchedEffect(state.document) {
-        vm.modelBounds()?.let { bounds ->
-            renderer.camera.reset(bounds)
+        vm.cameraFrame()?.let { (bounds, facing) ->
+            renderer.camera.reset(bounds, facing)
             glView.requestRender()
         }
     }
@@ -221,7 +221,7 @@ fun modeName(mode: Int): String = renderModes.firstOrNull { it.mode == mode }?.n
 
 private class TouchHandler(
     private val camera: OrbitCamera,
-    private val boundsProvider: () -> Array<Vec3>?,
+    private val boundsProvider: () -> Pair<Array<Vec3>, Vec3>?,
     private val requestRender: () -> Unit
 ) : View.OnTouchListener {
     private var lastX = 0f
@@ -241,7 +241,7 @@ private class TouchHandler(
                 lastDistance = 0f
                 val now = System.currentTimeMillis()
                 if (now - lastTapTime < 320 && abs(e.x - lastTapX) < 70f && abs(e.y - lastTapY) < 70f) {
-                    boundsProvider()?.let { camera.reset(it) }
+                    boundsProvider()?.let { (bounds, facing) -> camera.reset(bounds, facing) }
                     requestRender()
                 }
                 lastTapTime = now

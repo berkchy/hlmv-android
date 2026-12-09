@@ -24,7 +24,7 @@ class OrbitCamera {
     private var modelSize = Vec3(256f, 256f, 256f)
     private var userZoomed = false
 
-    fun reset(bounds: Array<Vec3>) {
+    fun reset(bounds: Array<Vec3>, facingGold: Vec3 = Vec3(0f, 1f, 0f)) {
         if (bounds.size < 2) {
             yaw = 160f
             pitch = 12f
@@ -57,9 +57,16 @@ class OrbitCamera {
         gridStep = (worldExtent / 16f).coerceAtLeast(0.25f)
         gridExtent = max(max(worldExtent * 4f, distance * 4f), 64f)
         gridY = min.z - max(0.01f, worldExtent * 0.0005f)
-        // Front three-quarter default: GoldSrc models face +Y, which the basis
-        // transform maps to GL -Z, so the camera starts in the (-Z) hemisphere.
-        yaw = 160f
+        // Start in front of the model: align the camera with its facing direction
+        // (GoldSrc +Y is the convention, but custom models may face +X), rotated
+        // 25 degrees for a three-quarter view. Facing maps to GL as (x, 0, -y).
+        val facingGl = Vec3(facingGold.x, 0f, -facingGold.y)
+        val turn = Math.toRadians(-25.0).toFloat()
+        val cosTurn = kotlin.math.cos(turn)
+        val sinTurn = kotlin.math.sin(turn)
+        val viewX = facingGl.x * cosTurn + facingGl.z * sinTurn
+        val viewZ = -facingGl.x * sinTurn + facingGl.z * cosTurn
+        yaw = Math.toDegrees(kotlin.math.atan2(viewX, viewZ).toDouble()).toFloat()
         pitch = 12f
     }
 

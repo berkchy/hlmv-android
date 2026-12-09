@@ -111,7 +111,7 @@ fun InspectorSheet(
                             BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                         },
                         modifier = Modifier
-                            .height(40.dp)
+                            .height(36.dp)
                             .animateContentSize()
                             .clickable {
                                 onTabSelected(index)
@@ -119,10 +119,10 @@ fun InspectorSheet(
                             }
                     ) {
                         Row(
-                            Modifier.padding(horizontal = if (selected) 14.dp else 0.dp),
+                            Modifier.padding(horizontal = if (selected) 12.dp else 0.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = spec.icon,
                                     contentDescription = stringResource(spec.titleRes),
